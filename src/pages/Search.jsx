@@ -4,7 +4,7 @@ import { Card, CardBody } from '../components/ui/Card';
 import { Select, Input } from '../components/ui/Input';
 import { DayPicker, MonthPicker } from '../components/ui/DatePicker';
 import { Button } from '../components/ui/Button';
-import { getRecentViolations, fetchClasses, fetchViolationTypes, fetchSystemSettings, fetchStudents, deleteViolation, updateViolationDetails, createNotification } from '../lib/firebase';
+import { getRecentViolations, fetchClasses, fetchViolationTypes, fetchSystemSettings, fetchStudents, deleteViolation, updateViolationDetails, createNotification, isStudentDroppedOut } from '../lib/firebase';
 import { parseISO, format, startOfDay, endOfDay, isWithinInterval, parse, getMonth, getYear } from 'date-fns';
 import { Search as SearchIcon, FileText, Download, ExternalLink, Eye, X, Trash2, Edit3, Save, Upload, Camera } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -59,6 +59,7 @@ export function Search() {
   const [classes, setClasses] = useState([]);
   const [violationTypes, setViolationTypes] = useState([]);
   const [settings, setSettings] = useState(null);
+  const [droppedStudentMap, setDroppedStudentMap] = useState(new Set());
   const [loading, setLoading] = useState(true);
 
   // Filters state
@@ -98,16 +99,26 @@ export function Search() {
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
-      const [vData, cData, tData, sData] = await Promise.all([
+      const [vData, cData, tData, sData, allStudentsData] = await Promise.all([
         getRecentViolations(),
         fetchClasses(),
         fetchViolationTypes(),
-        fetchSystemSettings()
+        fetchSystemSettings(),
+        fetchStudents()
       ]);
       setViolations(vData);
       setClasses(cData);
       setViolationTypes(tData);
       setSettings(sData);
+
+      const dSet = new Set();
+      (allStudentsData || []).forEach(st => {
+        if (isStudentDroppedOut(st)) {
+          if (st.id) dSet.add(st.id);
+          if (st.mahs) dSet.add(st.mahs.trim().toUpperCase());
+        }
+      });
+      setDroppedStudentMap(dSet);
 
       if (sData) {
         const today = new Date();
@@ -684,13 +695,22 @@ export function Search() {
           ) : filteredData.length === 0 ? (
             <p className="text-center text-muted mt-4 w-full py-4">Không có dữ liệu</p>
           ) : (
-            paginatedData.map((v) => (
-              <Card key={v.id} className="violation-card-modern">
+            paginatedData.map((v) => {
+              const isDroppedOut = droppedStudentMap.has(v.studentId) || droppedStudentMap.has((v.mahs || '').trim().toUpperCase());
+              return (
+              <Card key={v.id} className="violation-card-modern" style={isDroppedOut ? { opacity: 0.7 } : undefined}>
                 <CardBody>
                   <div className="flex-between mb-2 align-start">
                     <div>
-                      <div className="student-name-modern">{v.hoten}</div>
-                      <div className="student-id-modern">#{v.mahs}</div>
+                      <div className="student-name-modern" style={isDroppedOut ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : undefined}>
+                        {v.hoten}
+                        {isDroppedOut && (
+                          <span style={{ display: 'inline-block', marginLeft: '6px', fontSize: '0.68rem', padding: '1px 6px', borderRadius: '999px', background: 'rgba(239, 68, 68, 0.12)', color: '#dc2626', fontWeight: 600 }}>
+                            Nghỉ bỏ học
+                          </span>
+                        )}
+                      </div>
+                      <div className="student-id-modern" style={isDroppedOut ? { textDecoration: 'line-through' } : undefined}>#{v.mahs}</div>
                     </div>
                     <span className="class-badge-modern">{v.tenlop}</span>
                   </div>
@@ -706,13 +726,16 @@ export function Search() {
                     <span className="violation-date-modern">
                       {v.ngayvipham ? format(parseISO(v.ngayvipham), 'dd/MM/yyyy') : ''}
                     </span>
-                    <Button variant="secondary" size="sm" onClick={() => setSelectedViolation(v)} className="view-detail-btn">
-                      <Eye size={14} style={{ marginRight: '6px' }} /> Chi tiết
-                    </Button>
+                    {!isDroppedOut && (
+                      <Button variant="secondary" size="sm" onClick={() => setSelectedViolation(v)} className="view-detail-btn">
+                        <Eye size={14} style={{ marginRight: '6px' }} /> Chi tiết
+                      </Button>
+                    )}
                   </div>
                 </CardBody>
               </Card>
-            ))
+              );
+            })
           )}
         </div>
         

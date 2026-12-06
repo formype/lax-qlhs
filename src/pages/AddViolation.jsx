@@ -3,7 +3,7 @@ import { Header } from '../components/layout/Header';
 import { Card, CardBody } from '../components/ui/Card';
 import { Input, Select } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
-import { addViolation, getStudentByCode, fetchViolationTypes, addCustomViolationType, createNotification } from '../lib/firebase';
+import { addViolation, getStudentByCode, fetchViolationTypes, addCustomViolationType, createNotification, isStudentDroppedOut } from '../lib/firebase';
 import { useNavigate } from 'react-router-dom';
 import { CheckCircle, Upload, Camera, FileText, Trash2, ExternalLink, AlertCircle } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -26,6 +26,7 @@ export function AddViolation() {
 
   const [violationTypes, setViolationTypes] = useState([]);
   const [studentWarning, setStudentWarning] = useState('');
+  const [isDroppedOutStudent, setIsDroppedOutStudent] = useState(false);
   const [searchingStudent, setSearchingStudent] = useState(false);
   const [customViolation, setCustomViolation] = useState('');
   const [isCustomSelected, setIsCustomSelected] = useState(false);
@@ -77,6 +78,7 @@ export function AddViolation() {
 
     if (!mahsVal.trim()) {
       setStudentWarning('');
+      setIsDroppedOutStudent(false);
       setFormData(f => ({ ...f, studentId: '', hoten: '', tenlop: '' }));
       return;
     }
@@ -86,14 +88,27 @@ export function AddViolation() {
     setSearchingStudent(false);
 
     if (result.success) {
-      setStudentWarning('');
-      setFormData(f => ({
-        ...f,
-        studentId: result.data.id,
-        hoten: result.data.hoten,
-        tenlop: result.data.tenlop
-      }));
+      if (isStudentDroppedOut(result.data)) {
+        setIsDroppedOutStudent(true);
+        setStudentWarning(`Học sinh "${result.data.hoten}" (${result.data.tenlop}) đã nghỉ bỏ học — không thể ghi nhận vi phạm!`);
+        setFormData(f => ({
+          ...f,
+          studentId: '',
+          hoten: result.data.hoten,
+          tenlop: result.data.tenlop
+        }));
+      } else {
+        setIsDroppedOutStudent(false);
+        setStudentWarning('');
+        setFormData(f => ({
+          ...f,
+          studentId: result.data.id,
+          hoten: result.data.hoten,
+          tenlop: result.data.tenlop
+        }));
+      }
     } else {
+      setIsDroppedOutStudent(false);
       setStudentWarning('Không tồn tại học sinh có mã học sinh này');
       setFormData(f => ({ ...f, studentId: '', hoten: '', tenlop: '' }));
     }
@@ -262,6 +277,11 @@ export function AddViolation() {
       return;
     }
 
+    if (isDroppedOutStudent) {
+      alert('Học sinh này đã nghỉ bỏ học, không thể ghi nhận vi phạm.');
+      return;
+    }
+
     if (studentWarning || !formData.hoten) {
       alert('Học sinh không hợp lệ hoặc không tồn tại.');
       return;
@@ -403,6 +423,7 @@ export function AddViolation() {
                   className="input-field disabled-field"
                   value={formData.hoten}
                   placeholder="Tự động điền"
+                  style={isDroppedOutStudent ? { textDecoration: 'line-through', color: '#dc2626' } : undefined}
                   disabled
                 />
               </div>
@@ -615,7 +636,7 @@ export function AddViolation() {
                 type="submit"
                 fullWidth
                 className="mt-4 submit-violation-btn"
-                disabled={loading || uploading || success}
+                disabled={loading || uploading || success || isDroppedOutStudent}
               >
                 {loading ? 'Đang lưu...' : success ? 'Đã lưu ✓' : 'Lưu thông tin vi phạm'}
               </Button>

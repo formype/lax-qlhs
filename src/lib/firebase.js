@@ -1058,10 +1058,36 @@ export const deleteStudent = async (studentId) => {
   }
 };
 
+export const isStudentDroppedOut = (student) => {
+  if (!student) return false;
+  return Boolean(
+    student.nghibohoc === true ||
+    student.trangthai === 'Nghỉ bỏ học' ||
+    student.trangthai === 'Thôi học'
+  );
+};
+
+const isStudentIdDroppedOut = async (studentId) => {
+  if (!studentId) return false;
+  try {
+    const snap = await getDoc(doc(db, COLLECTIONS.STUDENTS, studentId));
+    if (snap.exists()) {
+      return isStudentDroppedOut(snap.data());
+    }
+    return false;
+  } catch {
+    return false;
+  }
+};
+
 export const updateStudent = async (studentId, updateData) => {
   try {
     const docRef = doc(db, COLLECTIONS.STUDENTS, studentId);
-    await updateDoc(docRef, updateData);
+    const firestoreUpdates = { ...updateData };
+    if (updateData.pendingDropoutRequest === null) {
+      firestoreUpdates.pendingDropoutRequest = deleteField();
+    }
+    await updateDoc(docRef, firestoreUpdates);
 
     // Đồng bộ ngay vào bộ nhớ đệm cục bộ
     updateStudentInLocalCache(studentId, updateData);
@@ -1069,6 +1095,21 @@ export const updateStudent = async (studentId, updateData) => {
     updateSystemCacheMetadata('students_updated_at');
 
     return { success: true };
+  } catch (error) {
+    return { success: false, error };
+  }
+};
+
+export const confirmStudentDropout = async (studentId, confirmedBy = 'Admin') => {
+  try {
+    const updateData = {
+      nghibohoc: true,
+      trangthai: 'Nghỉ bỏ học',
+      dropoutConfirmedBy: sanitizeText(confirmedBy, 100),
+      dropoutConfirmedAt: Date.now(),
+      pendingDropoutRequest: null
+    };
+    return await updateStudent(studentId, updateData);
   } catch (error) {
     return { success: false, error };
   }
@@ -1189,6 +1230,18 @@ export const addViolation = async (data) => {
       const imgCheck = validateImageBase64(data.imageUrl);
       if (!imgCheck.isValid) {
         return { success: false, error: imgCheck.error };
+      }
+    }
+
+    // Chặn ghi nhận vi phạm nếu học sinh đã nghỉ bỏ học
+    if (data.studentId) {
+      if (await isStudentIdDroppedOut(data.studentId)) {
+        return { success: false, error: 'Học sinh đã nghỉ bỏ học, không thể ghi nhận vi phạm.' };
+      }
+    } else if (data.mahs) {
+      const stRes = await getStudentByCode(data.mahs);
+      if (stRes.success && isStudentDroppedOut(stRes.data)) {
+        return { success: false, error: 'Học sinh đã nghỉ bỏ học, không thể ghi nhận vi phạm.' };
       }
     }
 
@@ -1384,6 +1437,9 @@ const getAttendanceDocRef = (date, session, className) => {
 
 export const updateAttendanceStudent = async (date, session, className, studentId, newStatus, proofBase64, updatedBy = null, reason = null) => {
   try {
+    if (await isStudentIdDroppedOut(studentId)) {
+      return { success: false, error: 'Học sinh đã nghỉ bỏ học, không thể cập nhật chuyên cần.' };
+    }
     if (proofBase64) {
       const imgCheck = validateImageBase64(proofBase64);
       if (!imgCheck.isValid) {
@@ -1437,6 +1493,9 @@ export const submitAttendancePendingRequest = async ({
   requestedByRole = ''
 }) => {
   try {
+    if (await isStudentIdDroppedOut(studentId)) {
+      return { success: false, error: 'Học sinh đã nghỉ bỏ học, không thể gửi duyệt phép.' };
+    }
     if (!proofImage) {
       return { success: false, error: 'Bắt buộc phải có ảnh minh chứng.' };
     }
@@ -1482,6 +1541,9 @@ export const approveAttendancePendingRequest = async ({
   approvedBy = 'Admin'
 }) => {
   try {
+    if (await isStudentIdDroppedOut(studentId)) {
+      return { success: false, error: 'Học sinh đã nghỉ bỏ học, không thể duyệt phép.' };
+    }
     if (proofImage) {
       const imgCheck = validateImageBase64(proofImage);
       if (!imgCheck.isValid) {

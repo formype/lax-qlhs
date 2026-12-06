@@ -15,7 +15,8 @@ import {
   transferExtraClassStudents,
   compareClassNames,
   compareMahs,
-  sortExtraClassStudents
+  sortExtraClassStudents,
+  isStudentDroppedOut
 } from '../lib/firebase';
 import { 
   Users, 
@@ -248,9 +249,10 @@ export function ManageExtraClassStudents() {
     });
   };
 
-  // Toggle select all available in filtered list (only students not in any extra class)
+  // Toggle select all available in filtered list (only active students not in any extra class)
   const toggleSelectAllFiltered = () => {
     const availableStudents = filteredAllStudents.filter(s => {
+      if (isStudentDroppedOut(s)) return false;
       const status = getStudentEnrollmentStatus(s.mahs);
       return !status.inCurrent && !status.inOther;
     });
@@ -285,8 +287,9 @@ export function ManageExtraClassStudents() {
       return;
     }
 
-    // Strictly filter out any student enrolled in ANY extra class
+    // Strictly filter out any student enrolled in ANY extra class or dropped out
     const studentsToAddList = allStudents.filter(s => {
+      if (isStudentDroppedOut(s)) return false;
       if (!selectedToAdd.has(s.id || s.mahs)) return false;
       const status = getStudentEnrollmentStatus(s.mahs);
       return !status.inCurrent && !status.inOther;
@@ -807,14 +810,16 @@ export function ManageExtraClassStudents() {
                         </thead>
                         <tbody>
                           {filteredAllStudents.map((st) => {
+                            const droppedOut = isStudentDroppedOut(st);
                             const { inCurrent, inOther, otherClassName } = getStudentEnrollmentStatus(st.mahs);
-                            const isDisabled = inCurrent || inOther;
+                            const isDisabled = droppedOut || inCurrent || inOther;
                             const isChecked = selectedToAdd.has(st.id || st.mahs);
                             return (
                               <tr 
                                 key={st.id || st.mahs}
                                 className={`student-row ${inCurrent ? 'enrolled-row' : ''} ${inOther ? 'enrolled-other-row' : ''} ${isChecked ? 'selected-row' : ''}`}
                                 onClick={() => !isDisabled && toggleSelectStudent(st)}
+                                style={droppedOut ? { opacity: 0.55 } : undefined}
                               >
                                 <td style={{ textAlign: 'center' }} onClick={e => e.stopPropagation()}>
                                   <input
@@ -825,13 +830,17 @@ export function ManageExtraClassStudents() {
                                     className="custom-checkbox"
                                   />
                                 </td>
-                                <td className="font-semibold">{st.mahs}</td>
-                                <td>{st.hoten}</td>
+                                <td className="font-semibold" style={droppedOut ? { textDecoration: 'line-through' } : undefined}>{st.mahs}</td>
+                                <td style={droppedOut ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : undefined}>{st.hoten}</td>
                                 <td style={{ textAlign: 'center' }}>
                                   <span className="class-badge-mini">{st.tenlop}</span>
                                 </td>
                                 <td style={{ textAlign: 'center' }}>
-                                  {inCurrent ? (
+                                  {droppedOut ? (
+                                    <span style={{ padding: '2px 8px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 600, background: 'rgba(239, 68, 68, 0.12)', color: '#dc2626' }}>
+                                      Nghỉ bỏ học
+                                    </span>
+                                  ) : inCurrent ? (
                                     <span className="badge-already-enrolled">Đã trong lớp</span>
                                   ) : inOther ? (
                                     <span className="badge-enrolled-other" title={`Đã tham gia lớp ngoại khóa "${otherClassName}"`}>

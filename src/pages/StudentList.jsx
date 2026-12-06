@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Header } from '../components/layout/Header';
 import { Card, CardBody } from '../components/ui/Card';
-import { fetchStudents, fetchClasses, deleteStudent, updateStudent } from '../lib/firebase';
+import { fetchStudents, fetchClasses, deleteStudent, updateStudent, createNotification, isStudentDroppedOut } from '../lib/firebase';
 import { UserCircle, Users, Edit, Trash2, X, Eye } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Input, Select } from '../components/ui/Input';
@@ -15,7 +15,7 @@ export function StudentList() {
   // Edit Modal State
   const [editingStudent, setEditingStudent] = useState(null);
   const [editForm, setEditForm] = useState({
-    mahs: '', hoten: '', ngaysinh: '', gioitinh: '', khoi: '', tenlop: '', dantoc: '', lienhe: '', bantru: false
+    mahs: '', hoten: '', ngaysinh: '', gioitinh: '', khoi: '', tenlop: '', dantoc: '', lienhe: '', bantru: false, nghibohoc: false
   });
   
   const [filterGrade, setFilterGrade] = useState('');
@@ -28,22 +28,26 @@ export function StudentList() {
   const isGiaoVienOnly = user?.role?.includes('giaovien') && !isAdmin && !user?.role?.includes('giamthi');
   const teacherClass = user?.teacherClass;
 
+  const loadData = async () => {
+    try {
+      const [stData, clData] = await Promise.all([
+        fetchStudents(),
+        fetchClasses()
+      ]);
+      setStudents(stData);
+      setClasses(clData);
+    } catch (err) {
+      console.error('Error loading data:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const loadData = async () => {
-      try {
-        const [stData, clData] = await Promise.all([
-          fetchStudents(),
-          fetchClasses()
-        ]);
-        setStudents(stData);
-        setClasses(clData);
-      } catch (err) {
-        console.error('Error loading data:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
     loadData();
+    const handleStudentsUpdated = () => loadData();
+    window.addEventListener('students-updated', handleStudentsUpdated);
+    return () => window.removeEventListener('students-updated', handleStudentsUpdated);
   }, []);
 
   const uniqueGrades = [...new Set(classes.map(c => c.khoi))].sort();
@@ -95,6 +99,7 @@ export function StudentList() {
   };
 
   const openEditModal = (student) => {
+    if (!isAdmin && isStudentDroppedOut(student)) return;
     setEditForm({
       mahs: student.mahs || '',
       hoten: student.hoten || '',
@@ -104,19 +109,104 @@ export function StudentList() {
       tenlop: student.tenlop || '',
       dantoc: student.dantoc || student.diachi || '',
       lienhe: student.lienhe || '',
-      bantru: student.bantru || false
+      bantru: student.bantru || false,
+      nghibohoc: isStudentDroppedOut(student)
     });
     setEditingStudent(student);
   };
 
   const handleSaveEdit = async (e) => {
     e.preventDefault();
+    if (!editingStudent) return;
+
+    const wasDroppedOut = isStudentDroppedOut(editingStudent);
+
+    // Giáo viên (hoặc tài khoản không phải Admin): nếu tích chọn "Nghỉ bỏ học" -> chỉ thông báo cho Admin chứ không xác nhận nghỉ bỏ học
+    if (!isAdmin) {
+      if (wasDroppedOut) {
+        setEditingStudent(null);
+        return;
+      }
+
+      const requesterName = user?.fullName || user?.username || 'Giáo viên';
+      const roleLabel = user?.role?.includes('giamthi') ? 'Giám thị' : 'Giáo viên';
+      let otherSaved = false;
+
+      if (!isGiaoVienOnly) {
+        if (!editForm.mahs || !editForm.hoten || !editForm.khoi || !editForm.tenlop) {
+          alert('Vui lòng điền đủ các trường bắt buộc (*)');
+          return;
+        }
+        const updateData = {
+          mahs: editForm.mahs.toUpperCase().trim(),
+          hoten: editForm.hoten.trim(),
+          ngaysinh: editForm.ngaysinh,
+          gioitinh: editForm.gioitinh,
+          khoi: editForm.khoi,
+          tenlop: editForm.tenlop,
+          dantoc: editForm.dantoc,
+          lienhe: editForm.lienhe,
+          bantru: Boolean(editForm.bantru)
+        };
+        const res = await updateStudent(editingStudent.id, updateData);
+        if (!res.success) {
+          alert('Lỗi khi cập nhật thông tin: ' + (res.error?.message || res.error || ''));
+          return;
+        }
+        setStudents(prev => prev.map(s => s.id === editingStudent.id ? { ...s, ...updateData } : s));
+        otherSaved = true;
+      }
+
+      if (editForm.nghibohoc) {
+        const pendingDropoutRequest = {
+          status: 'pending',
+          requestedBy: requesterName,
+          requestedById: user?.id || '',
+          requestedByRole: roleLabel,
+          requestedAt: Date.now()
+        };
+        const reqRes = await updateStudent(editingStudent.id, { pendingDropoutRequest });
+        if (reqRes.success) {
+          setStudents(prev => prev.map(s => s.id === editingStudent.id ? { ...s, pendingDropoutRequest } : s));
+          await createNotification(
+            `${roleLabel} ${requesterName} đề nghị xác nhận học sinh ${editingStudent.hoten} (#${editingStudent.mahs}, lớp ${editingStudent.tenlop}) nghỉ bỏ học.`,
+            ['admin', 'vip-admin'],
+            [],
+            {
+              type: 'student_dropout_request',
+              studentId: editingStudent.id,
+              studentMahs: editingStudent.mahs,
+              studentName: editingStudent.hoten,
+              className: editingStudent.tenlop,
+              requestedBy: requesterName,
+              requestedByRole: roleLabel
+            }
+          );
+          setEditingStudent(null);
+          alert('Đã gửi thông báo đề nghị xác nhận Nghỉ bỏ học cho Admin! Trạng thái học sinh sẽ được giữ nguyên cho đến khi Admin xác nhận.');
+          return;
+        } else {
+          alert('Không thể gửi đề nghị cho Admin: ' + (reqRes.error?.message || reqRes.error || ''));
+          return;
+        }
+      }
+
+      if (otherSaved) {
+        setEditingStudent(null);
+        alert('Cập nhật thông tin học sinh thành công!');
+      } else {
+        setEditingStudent(null);
+      }
+      return;
+    }
+
+    // Tài khoản Admin / VIP-Admin: cập nhật trực tiếp bao gồm trạng thái Nghỉ bỏ học
     if (!editForm.mahs || !editForm.hoten || !editForm.khoi || !editForm.tenlop) {
       alert('Vui lòng điền đủ các trường bắt buộc (*)');
       return;
     }
-    
-    // Update object
+
+    const confirmedDropout = Boolean(editForm.nghibohoc);
     const updateData = {
       mahs: editForm.mahs.toUpperCase().trim(),
       hoten: editForm.hoten.trim(),
@@ -126,14 +216,17 @@ export function StudentList() {
       tenlop: editForm.tenlop,
       dantoc: editForm.dantoc,
       lienhe: editForm.lienhe,
-      bantru: Boolean(editForm.bantru)
+      bantru: Boolean(editForm.bantru),
+      nghibohoc: confirmedDropout,
+      trangthai: confirmedDropout ? 'Nghỉ bỏ học' : 'Đang học',
+      pendingDropoutRequest: null
     };
 
     const res = await updateStudent(editingStudent.id, updateData);
     if (res.success) {
       setStudents(students.map(s => s.id === editingStudent.id ? { ...s, ...updateData } : s));
       setEditingStudent(null);
-      alert('Cập nhật thông tin học sinh thành công!');
+      alert(confirmedDropout ? 'Đã chuyển học sinh sang trạng thái Nghỉ bỏ học!' : 'Cập nhật thông tin học sinh thành công!');
     } else {
       alert('Lỗi khi cập nhật thông tin: ' + (res.error?.message || res.error || ''));
     }
@@ -190,25 +283,42 @@ export function StudentList() {
           <p className="text-muted text-center mt-4">Không có học sinh.</p>
         ) : (
           <div className="student-list-items">
-            {filteredStudents.map((s, idx) => (
-              <Card key={s.id} className="student-list-row">
+            {filteredStudents.map((s, idx) => {
+              const droppedOut = isStudentDroppedOut(s);
+              const pendingDropout = !droppedOut && s.pendingDropoutRequest?.status === 'pending';
+              return (
+              <Card key={s.id} className="student-list-row" style={droppedOut ? { opacity: 0.7 } : undefined}>
                 <CardBody className="flex-row gap-3">
                   <div className="student-list-idx">{idx + 1}</div>
                   <div className="avatar-circle small">
-                    <UserCircle size={20} color="var(--primary-color)" />
+                    <UserCircle size={20} color={droppedOut ? '#9ca3af' : 'var(--primary-color)'} />
                   </div>
                   <div className="flex-1">
                     <div className="student-list-name">
-                      {s.hoten}
+                      <span style={droppedOut ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : undefined}>
+                        {s.hoten}
+                      </span>
                       <span className="class-badge">{s.tenlop}</span>
-                      {s.bantru && <span className="class-badge" style={{backgroundColor: '#e3f2fd', color: '#1976d2', marginLeft: '4px'}}>Bán trú</span>}
+                      {s.bantru && !droppedOut && <span className="class-badge" style={{backgroundColor: '#e3f2fd', color: '#1976d2', marginLeft: '4px'}}>Bán trú</span>}
+                      {droppedOut && (
+                        <span className="class-badge" style={{ backgroundColor: 'rgba(239, 68, 68, 0.12)', color: '#dc2626', marginLeft: '4px' }}>
+                          Nghỉ bỏ học
+                        </span>
+                      )}
+                      {pendingDropout && (
+                        <span className="class-badge" style={{ backgroundColor: 'rgba(245, 158, 11, 0.14)', color: '#b45309', marginLeft: '4px' }}>
+                          Chờ Admin xác nhận nghỉ bỏ học
+                        </span>
+                      )}
                     </div>
-                    <div className="text-muted text-xs">{s.mahs}</div>
+                    <div className="text-muted text-xs" style={droppedOut ? { textDecoration: 'line-through' } : undefined}>{s.mahs}</div>
                   </div>
                   <div className="student-actions">
-                    <button className="action-btn edit-btn" onClick={() => openEditModal(s)}>
-                      {isGiaoVienOnly ? <Eye size={16} /> : <Edit size={16} />}
-                    </button>
+                    {(isAdmin || !droppedOut) && (
+                      <button className="action-btn edit-btn" onClick={() => openEditModal(s)} title={isGiaoVienOnly ? 'Xem / Đề nghị nghỉ bỏ học' : 'Sửa thông tin'}>
+                        {isGiaoVienOnly ? <Eye size={16} /> : <Edit size={16} />}
+                      </button>
+                    )}
                     {isAdmin && (
                       <button className="action-btn delete-btn" onClick={() => handleDelete(s.id)}>
                         <Trash2 size={16} />
@@ -217,7 +327,8 @@ export function StudentList() {
                   </div>
                 </CardBody>
               </Card>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -305,22 +416,53 @@ export function StudentList() {
                 />
               </div>
 
-              <div className="form-group full-width mt-4" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <input 
-                  type="checkbox" 
-                  id="editBantru"
-                  checked={editForm.bantru || false}
-                  onChange={e => setEditForm({...editForm, bantru: e.target.checked})}
-                  style={{ width: '18px', height: '18px', cursor: isGiaoVienOnly ? 'default' : 'pointer' }}
-                  disabled={isGiaoVienOnly}
-                />
-                <label htmlFor="editBantru" style={{ cursor: isGiaoVienOnly ? 'default' : 'pointer', margin: 0, fontWeight: 'bold' }}>
-                  Học sinh Bán trú
-                </label>
+              <div className="form-group full-width mt-4" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <input 
+                    type="checkbox" 
+                    id="editBantru"
+                    checked={editForm.bantru || false}
+                    onChange={e => setEditForm({...editForm, bantru: e.target.checked})}
+                    style={{ width: '18px', height: '18px', cursor: isGiaoVienOnly ? 'default' : 'pointer' }}
+                    disabled={isGiaoVienOnly}
+                  />
+                  <label htmlFor="editBantru" style={{ cursor: isGiaoVienOnly ? 'default' : 'pointer', margin: 0, fontWeight: 'bold' }}>
+                    Học sinh Bán trú
+                  </label>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', padding: '10px 12px', borderRadius: '8px', background: 'rgba(239, 68, 68, 0.06)', border: '1px solid rgba(239, 68, 68, 0.25)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <input
+                      type="checkbox"
+                      id="editNghibohoc"
+                      checked={editForm.nghibohoc || false}
+                      onChange={e => setEditForm({ ...editForm, nghibohoc: e.target.checked })}
+                      style={{ width: '18px', height: '18px', cursor: (!isAdmin && isStudentDroppedOut(editingStudent)) ? 'default' : 'pointer' }}
+                      disabled={!isAdmin && isStudentDroppedOut(editingStudent)}
+                    />
+                    <label htmlFor="editNghibohoc" style={{ cursor: (!isAdmin && isStudentDroppedOut(editingStudent)) ? 'default' : 'pointer', margin: 0, fontWeight: 'bold', color: '#dc2626' }}>
+                      Nghỉ bỏ học
+                    </label>
+                  </div>
+                  {!isAdmin && !isStudentDroppedOut(editingStudent) && (
+                    <span className="text-xs text-muted">
+                      Khi giáo viên tích chọn "Nghỉ bỏ học" và bấm Lưu Thay Đổi, hệ thống sẽ gửi thông báo cho Admin xem xét xác nhận (chưa chuyển trạng thái ngay).
+                    </span>
+                  )}
+                  {editingStudent.pendingDropoutRequest?.status === 'pending' && !isStudentDroppedOut(editingStudent) && (
+                    <span className="text-xs font-medium" style={{ color: '#b45309' }}>
+                      {editingStudent.pendingDropoutRequest.requestedByRole || 'Giáo viên'} {editingStudent.pendingDropoutRequest.requestedBy} đã gửi đề nghị xác nhận Nghỉ bỏ học.
+                      {isAdmin ? ' Tích chọn ô trên và bấm Lưu Thay Đổi để xác nhận.' : ''}
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="modal-footer">
-                <Button variant="outline" type="button" onClick={() => setEditingStudent(null)}>{isGiaoVienOnly ? 'Đóng' : 'Huỷ'}</Button>
-                {!isGiaoVienOnly && <Button type="submit">Lưu Thay Đổi</Button>}
+                <Button variant="outline" type="button" onClick={() => setEditingStudent(null)}>{isGiaoVienOnly && !editForm.nghibohoc ? 'Đóng' : 'Huỷ'}</Button>
+                {(!isGiaoVienOnly || (editForm.nghibohoc && !isStudentDroppedOut(editingStudent))) && (
+                  <Button type="submit">Lưu Thay Đổi</Button>
+                )}
               </div>
             </form>
           </div>

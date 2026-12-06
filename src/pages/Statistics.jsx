@@ -6,7 +6,7 @@ import { Card, CardBody } from '../components/ui/Card';
 import { Select, Input } from '../components/ui/Input';
 import { DayPicker, MonthPicker } from '../components/ui/DatePicker';
 import { Button } from '../components/ui/Button';
-import { getAttendanceHistory, getRecentViolations, fetchStudents, fetchClasses, fetchViolationTypes, fetchSystemSettings } from '../lib/firebase';
+import { getAttendanceHistory, getRecentViolations, fetchStudents, fetchClasses, fetchViolationTypes, fetchSystemSettings, isStudentDroppedOut } from '../lib/firebase';
 import { format, parseISO, startOfDay, endOfDay, isWithinInterval, parse, getMonth } from 'date-fns';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { Search as SearchIcon, FileText, Download, BarChart2, PieChart as PieIcon, CalendarCheck, FileWarning, X, ClipboardList } from 'lucide-react';
@@ -381,6 +381,7 @@ export function Statistics() {
      filteredStudentsForStats.forEach(s => {
         studentMap[s.id] = {
            mahs: s.mahs, hoten: s.hoten, className: s.tenlop,
+           isDroppedOut: isStudentDroppedOut(s),
            present: 0, absent_p: 0, absent_kp: 0, absent_benh: 0, absent_viecrieng: 0, absent_nhatang: 0, total_absent: 0,
            absences: []
         };
@@ -421,7 +422,7 @@ export function Statistics() {
 
      const studentList = Object.values(studentMap)
        .map(s => {
-          if (s.total_absent === 0) perfect_attendance_count++;
+          if (s.total_absent === 0 && !s.isDroppedOut) perfect_attendance_count++;
           if (s.total_absent > 0) total_absent_students++;
           if (s.absent_p > 0) absent_p++;
           if (s.absent_kp > 0) absent_kp++;
@@ -530,7 +531,7 @@ export function Statistics() {
   const listToRender = useMemo(() => {
      if (!modalType) return [];
      if (modalType === 'violation') return violationStats.studentList;
-     if (modalType === 'attendance_present') return attendanceStats.studentList.filter(s => s.total_absent === 0);
+     if (modalType === 'attendance_present') return attendanceStats.studentList.filter(s => s.total_absent === 0 && !s.isDroppedOut);
      if (modalType === 'attendance_absent_total') return attendanceStats.studentList.filter(s => s.total_absent > 0);
      if (modalType === 'attendance_absent_p') return attendanceStats.studentList.filter(s => s.absent_p > 0);
      if (modalType === 'attendance_absent_kp') return attendanceStats.studentList.filter(s => s.absent_kp > 0);

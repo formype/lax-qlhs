@@ -9,7 +9,10 @@ import {
   getAttendanceForDateClass,
   approveAttendancePendingRequest,
   rejectAttendancePendingRequest,
-  createNotification
+  createNotification,
+  getStudentByCode,
+  confirmStudentDropout,
+  isStudentDroppedOut
 } from '../../lib/firebase';
 
 export function NotificationModal({ isOpen, onClose, notification }) {
@@ -20,10 +23,12 @@ export function NotificationModal({ isOpen, onClose, notification }) {
   const [liveResolvedState, setLiveResolvedState] = useState(null); // null | 'approved_in_db' | 'rejected_in_db'
   const [selectedReason, setSelectedReason] = useState('Việc riêng');
   const [processing, setProcessing] = useState(false);
+  const [dropoutConfirmed, setDropoutConfirmed] = useState(false);
 
   const isAdminOrVip = user?.role?.includes('admin') || user?.role?.includes('vip-admin');
   const data = notification?.data || {};
   const isPendingApproval = data.type === 'attendance_pending_approval';
+  const isDropoutRequest = data.type === 'student_dropout_request';
   const isAttendance =
     data.type === 'attendance_approval' ||
     data.type === 'attendance_absence' ||
@@ -73,6 +78,53 @@ export function NotificationModal({ isOpen, onClose, notification }) {
       cancelled = true;
     };
   }, [isOpen, isPendingApproval, data.date, data.session, data.className, data.studentId, data.requestedReason, data.reason]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const checkDropoutState = async () => {
+      if (!isOpen || !isDropoutRequest || !data.studentMahs) {
+        setDropoutConfirmed(false);
+        return;
+      }
+      try {
+        const res = await getStudentByCode(data.studentMahs);
+        if (!cancelled && res.success && res.data) {
+          setDropoutConfirmed(isStudentDroppedOut(res.data));
+        }
+      } catch (err) {
+        console.error('Lỗi kiểm tra trạng thái học sinh:', err);
+      }
+    };
+    checkDropoutState();
+    return () => { cancelled = true; };
+  }, [isOpen, isDropoutRequest, data.studentMahs]);
+
+  const handleConfirmDropout = async () => {
+    if (!isAdminOrVip || !data.studentId) return;
+    setProcessing(true);
+    const adminName = user?.fullName || user?.username || 'Admin';
+    const res = await confirmStudentDropout(data.studentId, adminName);
+    setProcessing(false);
+    if (res.success) {
+      setDropoutConfirmed(true);
+      window.dispatchEvent(new CustomEvent('students-updated'));
+      await createNotification(
+        `Admin ${adminName} đã xác nhận học sinh ${data.studentName} (#${data.studentMahs}, lớp ${data.className}) chuyển sang trạng thái Nghỉ bỏ học.`,
+        [],
+        data.className ? [data.className] : [],
+        {
+          type: 'student_dropout_confirmed',
+          studentId: data.studentId,
+          studentMahs: data.studentMahs,
+          studentName: data.studentName,
+          className: data.className,
+          updatedBy: adminName
+        }
+      );
+    } else {
+      alert('Không thể xác nhận nghỉ bỏ học: ' + (res.error?.message || res.error || ''));
+    }
+  };
 
   if (!isOpen || !notification) return null;
 
@@ -363,11 +415,48 @@ export function NotificationModal({ isOpen, onClose, notification }) {
                   </div>
                 </div>
               )}
+
+              {isDropoutRequest && (
+                <div className="detail-info">
+                  <div className="info-row">
+                    <span className="text-muted"><User size={16} className="inline mr-1" /> Học sinh:</span>
+                    <span className="font-medium text-dark" style={dropoutConfirmed ? { textDecoration: 'line-through', opacity: 0.7 } : undefined}>
+                      {data.studentName} (#{data.studentMahs}) - Lớp {data.className}
+                    </span>
+                  </div>
+                  <div className="info-row">
+                    <span className="text-muted"><User size={16} className="inline mr-1" /> Người đề nghị:</span>
+                    <span className="font-medium text-dark">{data.requestedBy} ({data.requestedByRole || 'Giáo viên'})</span>
+                  </div>
+                  <div className="mt-3">
+                    {dropoutConfirmed ? (
+                      <div className="p-3 rounded text-sm font-medium" style={{ background: 'rgba(16, 185, 129, 0.1)', color: '#059669', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        <CheckCircle size={16} /> Học sinh này đã được xác nhận chuyển sang trạng thái Nghỉ bỏ học.
+                      </div>
+                    ) : isAdminOrVip ? (
+                      <Button variant="danger" size="sm" onClick={handleConfirmDropout} disabled={processing}>
+                        {processing ? 'Đang xử lý...' : 'Xác nhận Nghỉ bỏ học'}
+                      </Button>
+                    ) : null}
+                  </div>
+                </div>
+              )}
             </CardBody>
           </Card>
         </div>
 
         <div className="modal-footer" style={{ gap: '8px', flexWrap: 'wrap' }}>
+          {isDropoutRequest && (
+            <Button
+              variant="primary"
+              onClick={() => {
+                onClose();
+                navigate('/student-list');
+              }}
+            >
+              Mở Danh sách học sinh
+            </Button>
+          )}
           {isAdminOrVip && isPendingApproval && (
             <Button
               variant="secondary"

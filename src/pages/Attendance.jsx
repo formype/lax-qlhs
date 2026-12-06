@@ -3,7 +3,7 @@ import { Header } from '../components/layout/Header';
 import { Card, CardBody } from '../components/ui/Card';
 import { Select } from '../components/ui/Input';
 import { Button } from '../components/ui/Button';
-import { fetchClasses, fetchStudents, saveAttendance, getAttendanceForDateClass, createNotification } from '../lib/firebase';
+import { fetchClasses, fetchStudents, saveAttendance, getAttendanceForDateClass, createNotification, isStudentDroppedOut } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { CheckCircle, XCircle, UserCheck } from 'lucide-react';
 import { format } from 'date-fns';
@@ -59,10 +59,16 @@ export function Attendance() {
         const newAtt = {};
         if (existingData && existingData.records) {
           studentsData.forEach(s => {
-            newAtt[s.id] = existingData.records[s.id] || 'present';
+            if (!isStudentDroppedOut(s)) {
+              newAtt[s.id] = existingData.records[s.id] || 'present';
+            }
           });
         } else {
-          studentsData.forEach(s => { newAtt[s.id] = 'present'; });
+          studentsData.forEach(s => {
+            if (!isStudentDroppedOut(s)) {
+              newAtt[s.id] = 'present';
+            }
+          });
         }
         setAttendance(newAtt);
         attendanceRef.current = newAtt;
@@ -76,6 +82,8 @@ export function Attendance() {
   }, [selectedClass, date, session]);
 
   const toggleStatus = (studentId) => {
+    const targetStudent = students.find(s => s.id === studentId);
+    if (isStudentDroppedOut(targetStudent)) return;
     setAttendance(prev => {
       const current = prev[studentId] || 'present';
       let nextStatus = 'present';
@@ -91,10 +99,15 @@ export function Attendance() {
     });
   };
 
+  const activeStudents = students.filter(s => !isStudentDroppedOut(s));
+
   const handleSave = async () => {
-    if (!selectedClass || !date || students.length === 0) return;
+    if (!selectedClass || !date || activeStudents.length === 0) return;
     setSaving(true);
-    const payload = attendanceRef.current;
+    const payload = {};
+    activeStudents.forEach(s => {
+      payload[s.id] = attendanceRef.current[s.id] || 'present';
+    });
     const result = await saveAttendance(date, session, selectedClass, payload, user?.fullName || user?.username || 'Hệ thống');
     setSaving(false);
     
@@ -138,8 +151,8 @@ export function Attendance() {
   };
 
   const summary = {
-    present: Object.values(attendance).filter(v => v === 'present').length,
-    absent: Object.values(attendance).filter(v => v && v.startsWith('absent')).length,
+    present: activeStudents.filter(s => (attendance[s.id] || 'present') === 'present').length,
+    absent: activeStudents.filter(s => (attendance[s.id] || 'present').startsWith('absent')).length,
   };
 
   const formatDateToVN = (dateStr) => {
@@ -221,12 +234,13 @@ export function Attendance() {
                 <XCircle size={14} color="#ef4444" />
                 <span>{summary.absent}</span>
               </div>
-              <span className="text-muted text-xs">Tổng: {students.length}</span>
+              <span className="text-muted text-xs">Tổng: {activeStudents.length}</span>
             </div>
 
             {/* Student list */}
             <div className="attendance-list">
               {students.map((s, idx) => {
+                const droppedOut = isStudentDroppedOut(s);
                 const status = attendance[s.id] || 'present';
                 const info = getStatusInfo(status);
                 const StatusIcon = info.icon;
@@ -235,23 +249,32 @@ export function Attendance() {
                   <div
                     key={s.id}
                     className="attendance-row"
-                    onClick={() => toggleStatus(s.id)}
+                    onClick={() => !droppedOut && toggleStatus(s.id)}
+                    style={droppedOut ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
                   >
                     <div className="attendance-idx">{idx + 1}</div>
                     <div className="attendance-info">
-                      <div className="attendance-name">{s.hoten}</div>
-                      <div className="text-muted text-xs">{s.mahs}</div>
+                      <div className="attendance-name" style={droppedOut ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : undefined}>
+                        {s.hoten}
+                      </div>
+                      <div className="text-muted text-xs" style={droppedOut ? { textDecoration: 'line-through' } : undefined}>{s.mahs}</div>
                     </div>
                     
                     <div className="attendance-actions" onClick={e => e.stopPropagation()}>
-                      <button
-                        className="attendance-status-btn"
-                        style={{ backgroundColor: info.color + '18', color: info.color }}
-                        onClick={() => toggleStatus(s.id)}
-                      >
-                        <StatusIcon size={16} />
-                        <span>{info.label}</span>
-                      </button>
+                      {droppedOut ? (
+                        <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 600, background: 'rgba(239, 68, 68, 0.12)', color: '#dc2626' }}>
+                          Nghỉ bỏ học
+                        </span>
+                      ) : (
+                        <button
+                          className="attendance-status-btn"
+                          style={{ backgroundColor: info.color + '18', color: info.color }}
+                          onClick={() => toggleStatus(s.id)}
+                        >
+                          <StatusIcon size={16} />
+                          <span>{info.label}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

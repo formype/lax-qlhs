@@ -7,7 +7,7 @@ import { Card, CardBody } from '../components/ui/Card';
 import { Select, Input } from '../components/ui/Input';
 import { DayPicker, MonthPicker } from '../components/ui/DatePicker';
 import { Button } from '../components/ui/Button';
-import { getAttendanceHistory, fetchStudents, fetchClasses, fetchSystemSettings, updateAttendanceStudent, submitAttendancePendingRequest, approveAttendancePendingRequest, rejectAttendancePendingRequest, createNotification } from '../lib/firebase';
+import { getAttendanceHistory, fetchStudents, fetchClasses, fetchSystemSettings, updateAttendanceStudent, submitAttendancePendingRequest, approveAttendancePendingRequest, rejectAttendancePendingRequest, createNotification, isStudentDroppedOut } from '../lib/firebase';
 import { parseISO, format, addDays, parse, getMonth } from 'date-fns';
 import { FileText, Download, XCircle, CheckCircle, Eye, Camera, Upload, X, AlertTriangle, Clock } from 'lucide-react';
 import { ProofImagePreview, ABSENCE_REASONS, SICK_REASONS } from '../components/ui/ProofImagePreview';
@@ -36,6 +36,7 @@ const buildFlatBoardingData = (history, studentsData) => {
           hoten: student.hoten || '',
           khoi: student.khoi || '',
           bantru: student.bantru || false,
+          isDroppedOut: isStudentDroppedOut(student),
           status: status,
           reason: att.reasons ? att.reasons[studentId] : (status === 'absent_p' ? 'Việc riêng' : null),
           proofImage: att.proofs ? att.proofs[studentId] : null,
@@ -112,7 +113,7 @@ export function BoardingAttendance() {
       setSettings(sData);
       setAllStudents(studentsData);
       
-      const activeBoarding = studentsData.filter(s => s.bantru && s.trangthai !== 'Thôi học').length;
+      const activeBoarding = studentsData.filter(s => s.bantru && !isStudentDroppedOut(s)).length;
       setTotalBoardingCount(activeBoarding);
 
       if (isGiaovienOnly) {
@@ -208,7 +209,7 @@ export function BoardingAttendance() {
     });
 
     allStudents.forEach(student => {
-      if (student.trangthai !== 'Thôi học' && !markedIds.has(student.id)) {
+      if (!isStudentDroppedOut(student) && !markedIds.has(student.id)) {
         records.push({
           id: `missing_${student.id}`,
           date: timeValueDay,
@@ -333,6 +334,7 @@ export function BoardingAttendance() {
   };
 
   const handleOpenDetail = (record) => {
+    if (record?.isDroppedOut) return;
     setSelectedRecord(record);
     setFormError('');
     setAdminTargetStatus(record.status || 'absent_p');
@@ -1052,8 +1054,17 @@ export function BoardingAttendance() {
                 </thead>
                 <tbody>
                   {filteredData.map((v) => (
-                    <tr key={v.id}>
-                      <td className="font-semibold text-dark">{v.hoten}</td>
+                    <tr key={v.id} style={v.isDroppedOut ? { opacity: 0.65 } : undefined}>
+                      <td className="font-semibold text-dark">
+                        <span style={v.isDroppedOut ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : undefined}>
+                          {v.hoten}
+                        </span>
+                        {v.isDroppedOut && (
+                          <span style={{ display: 'inline-block', marginLeft: '6px', fontSize: '0.68rem', padding: '1px 6px', borderRadius: '999px', background: 'rgba(239, 68, 68, 0.12)', color: '#dc2626', fontWeight: 600 }}>
+                            Nghỉ bỏ học
+                          </span>
+                        )}
+                      </td>
                       <td><span className="class-badge-modern table-badge">{v.className}</span></td>
                       <td>
                         <div className="flex flex-col text-xs gap-1">
@@ -1107,6 +1118,7 @@ export function BoardingAttendance() {
                         )}
                       </td>
                       <td style={{ textAlign: 'center' }}>
+                        {!v.isDroppedOut && (
                         <button 
                           className="action-btn view-btn mx-auto" 
                           onClick={() => handleOpenDetail(v)}
@@ -1124,6 +1136,7 @@ export function BoardingAttendance() {
                         >
                           <Eye size={18} />
                         </button>
+                        )}
                       </td>
                     </tr>
                   ))}

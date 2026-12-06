@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { Card, CardBody } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { getRecentViolations, getAttendanceByDate, fetchStudents } from '../lib/firebase';
+import { getRecentViolations, getAttendanceByDate, fetchStudents, isStudentDroppedOut } from '../lib/firebase';
 import { format, isToday, isThisWeek, parseISO } from 'date-fns';
 import { AlertCircle, Clock, ShieldAlert, TrendingUp, CheckCircle, UserCheck, UserX, Wrench } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -46,9 +46,9 @@ export function Dashboard() {
       const currentSession = new Date().getHours() < 12 ? 'Sáng' : 'Chiều';
 
       let totalStudents = 0;
-      let validStudents = studentsData;
+      let validStudents = studentsData.filter(s => !isStudentDroppedOut(s));
       if (!isGlobalView && teacherClass) {
-        validStudents = studentsData.filter(s => s.tenlop === teacherClass);
+        validStudents = validStudents.filter(s => s.tenlop === teacherClass);
       }
       totalStudents = validStudents.length;
 

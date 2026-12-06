@@ -7,9 +7,11 @@ import { Button } from '../components/ui/Button';
 import { 
   fetchExtraClasses, 
   fetchStudentsForExtraClass, 
+  fetchStudents,
   saveExtraClassAttendance, 
   getExtraClassAttendance,
-  createNotification
+  createNotification,
+  isStudentDroppedOut
 } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { CheckCircle, XCircle, UserCheck, Sparkles, Calendar, CheckSquare } from 'lucide-react';
@@ -82,22 +84,41 @@ export function ExtraClassAttendance() {
 
       setLoading(true);
       try {
-        const [studentsData, existingData] = await Promise.all([
+        const [studentsData, existingData, allRegularStudents] = await Promise.all([
           fetchStudentsForExtraClass(selectedClassId),
-          getExtraClassAttendance(date, selectedClassId)
+          getExtraClassAttendance(date, selectedClassId),
+          fetchStudents()
         ]);
 
-        setStudents(studentsData);
+        const droppedSet = new Set();
+        (allRegularStudents || []).forEach(st => {
+          if (isStudentDroppedOut(st)) {
+            if (st.id) droppedSet.add(st.id);
+            if (st.mahs) droppedSet.add(st.mahs.trim().toUpperCase());
+          }
+        });
+
+        const enriched = studentsData.map(s => {
+          const mahsKey = (s.mahs || '').trim().toUpperCase();
+          const droppedOut = isStudentDroppedOut(s) || droppedSet.has(s.id) || (mahsKey && droppedSet.has(mahsKey));
+          return { ...s, isDroppedOut: droppedOut };
+        });
+
+        setStudents(enriched);
 
         const newAtt = {};
         if (existingData && existingData.records) {
-          studentsData.forEach(s => {
-            newAtt[s.id] = existingData.records[s.id] || 'present';
+          enriched.forEach(s => {
+            if (!s.isDroppedOut) {
+              newAtt[s.id] = existingData.records[s.id] || 'present';
+            }
           });
         } else {
           // Mặc định tất cả học sinh là có mặt
-          studentsData.forEach(s => {
-            newAtt[s.id] = 'present';
+          enriched.forEach(s => {
+            if (!s.isDroppedOut) {
+              newAtt[s.id] = 'present';
+            }
           });
         }
 
@@ -115,6 +136,8 @@ export function ExtraClassAttendance() {
 
   // Toggle có mặt <-> vắng mặt (không phân biệt phép / không phép)
   const toggleStatus = (studentId) => {
+    const target = students.find(s => s.id === studentId);
+    if (target?.isDroppedOut) return;
     setAttendance(prev => {
       const current = prev[studentId] || 'present';
       const nextStatus = current === 'present' ? 'absent' : 'present';
@@ -128,19 +151,26 @@ export function ExtraClassAttendance() {
   const setAllPresent = () => {
     const newAtt = {};
     students.forEach(s => {
-      newAtt[s.id] = 'present';
+      if (!s.isDroppedOut) {
+        newAtt[s.id] = 'present';
+      }
     });
     setAttendance(newAtt);
     attendanceRef.current = newAtt;
   };
 
+  const activeStudents = students.filter(s => !s.isDroppedOut);
+
   // Lưu điểm danh
   const handleSave = async () => {
-    if (!selectedClassId || !date || students.length === 0) return;
+    if (!selectedClassId || !date || activeStudents.length === 0) return;
     
     setSaving(true);
     const className = selectedClass?.tenlopngoaikhoa || selectedClass?.name || 'Môn ngoại khóa';
-    const payload = attendanceRef.current;
+    const payload = {};
+    activeStudents.forEach(s => {
+      payload[s.id] = attendanceRef.current[s.id] || 'present';
+    });
     const updaterName = user?.fullName || user?.username || 'Giám thị';
 
     const result = await saveExtraClassAttendance(
@@ -206,8 +236,8 @@ export function ExtraClassAttendance() {
   };
 
   const summary = {
-    present: Object.values(attendance).filter(v => v === 'present').length,
-    absent: Object.values(attendance).filter(v => v === 'absent').length,
+    present: activeStudents.filter(s => (attendance[s.id] || 'present') === 'present').length,
+    absent: activeStudents.filter(s => (attendance[s.id] || 'present') === 'absent').length,
   };
 
   const formatDateToVN = (dateStr) => {
@@ -295,7 +325,7 @@ export function ExtraClassAttendance() {
                   <XCircle size={15} />
                   <span>Vắng mặt: <strong>{summary.absent}</strong></span>
                 </div>
-                <span className="summary-total">Tổng: <strong>{students.length}</strong> học sinh</span>
+                <span className="summary-total">Tổng: <strong>{activeStudents.length}</strong> học sinh</span>
               </div>
 
               <button 
@@ -312,23 +342,27 @@ export function ExtraClassAttendance() {
             {/* Danh sách học sinh điểm danh */}
             <div className="extra-attendance-list">
               {students.map((s, idx) => {
+                const droppedOut = Boolean(s.isDroppedOut);
                 const status = attendance[s.id] || 'present';
                 const info = getStatusInfo(status);
                 const StatusIcon = info.icon;
-                const isAbsent = status === 'absent';
+                const isAbsent = !droppedOut && status === 'absent';
 
                 return (
                   <div
                     key={s.id}
                     className={`extra-attendance-row ${isAbsent ? 'row-absent' : 'row-present'}`}
-                    onClick={() => toggleStatus(s.id)}
+                    onClick={() => !droppedOut && toggleStatus(s.id)}
+                    style={droppedOut ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
                   >
                     <div className="extra-attendance-idx">{idx + 1}</div>
                     
                     <div className="extra-attendance-info">
-                      <div className="extra-attendance-name">{s.hoten || '---'}</div>
+                      <div className="extra-attendance-name" style={droppedOut ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : undefined}>
+                        {s.hoten || '---'}
+                      </div>
                       <div className="extra-attendance-sub">
-                        <span className="student-code">{s.mahs || '---'}</span>
+                        <span className="student-code" style={droppedOut ? { textDecoration: 'line-through' } : undefined}>{s.mahs || '---'}</span>
                         {(s.tenlop || s.lop) && (
                           <span className="student-regular-class">Lớp: {s.tenlop || s.lop}</span>
                         )}
@@ -336,14 +370,20 @@ export function ExtraClassAttendance() {
                     </div>
                     
                     <div className="extra-attendance-action" onClick={e => e.stopPropagation()}>
-                      <button
-                        type="button"
-                        className={`status-toggle-button ${isAbsent ? 'status-absent' : 'status-present'}`}
-                        onClick={() => toggleStatus(s.id)}
-                      >
-                        <StatusIcon size={16} />
-                        <span>{info.label}</span>
-                      </button>
+                      {droppedOut ? (
+                        <span style={{ padding: '4px 10px', borderRadius: '999px', fontSize: '0.75rem', fontWeight: 600, background: 'rgba(239, 68, 68, 0.12)', color: '#dc2626' }}>
+                          Nghỉ bỏ học
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`status-toggle-button ${isAbsent ? 'status-absent' : 'status-present'}`}
+                          onClick={() => toggleStatus(s.id)}
+                        >
+                          <StatusIcon size={16} />
+                          <span>{info.label}</span>
+                        </button>
+                      )}
                     </div>
                   </div>
                 );

@@ -9,7 +9,8 @@ import {
   fetchStudents,
   approveAttendancePendingRequest,
   rejectAttendancePendingRequest,
-  createNotification
+  createNotification,
+  isStudentDroppedOut
 } from '../lib/firebase';
 import { ProofImagePreview, ABSENCE_REASONS } from '../components/ui/ProofImagePreview';
 import { format, parseISO } from 'date-fns';
@@ -78,6 +79,7 @@ export function LeaveApproval() {
             studentId,
             hoten: student.hoten || '',
             mahs: student.mahs || '',
+            isDroppedOut: isStudentDroppedOut(student),
             currentStatus: att.records ? att.records[studentId] : req.currentStatus,
             currentReason: att.reasons ? att.reasons[studentId] : req.currentReason,
             pendingRequest: req
@@ -153,7 +155,7 @@ export function LeaveApproval() {
   }, [requests, activeTab, typeFilter, searchTerm]);
 
   const handleApprove = async (item) => {
-    if (!isAdminOrVip) return;
+    if (!isAdminOrVip || item.isDroppedOut) return;
     setProcessingId(item.id);
     const adminName = user?.fullName || user?.username || 'Admin';
     const req = item.pendingRequest;
@@ -205,7 +207,7 @@ export function LeaveApproval() {
   };
 
   const handleReject = async (item) => {
-    if (!isAdminOrVip) return;
+    if (!isAdminOrVip || item.isDroppedOut) return;
     const reasonText = (rejectReasons[item.id] || '').trim();
     if (!reasonText) {
       setRejectErrors(prev => ({
@@ -371,7 +373,13 @@ export function LeaveApproval() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '8px', paddingBottom: '10px', borderBottom: '1px solid var(--border-color)' }}>
                       <div>
                         <div style={{ fontSize: '1.02rem', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {item.hoten} <span style={{ fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-muted)' }}>(#{item.mahs})</span>
+                          <span style={item.isDroppedOut ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : undefined}>{item.hoten}</span>{' '}
+                          <span style={{ fontSize: '0.82rem', fontWeight: 500, color: 'var(--text-muted)' }}>(#{item.mahs})</span>
+                          {item.isDroppedOut && (
+                            <span style={{ marginLeft: '6px', padding: '2px 8px', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 600, background: 'rgba(239, 68, 68, 0.12)', color: '#dc2626' }}>
+                              Nghỉ bỏ học
+                            </span>
+                          )}
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginTop: '4px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
                           <span className="class-badge-modern table-badge">Lớp {item.className}</span>
@@ -505,26 +513,34 @@ export function LeaveApproval() {
                       )}
 
                       <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end', flexWrap: 'wrap', marginTop: '4px' }}>
-                        {isPending && (
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            onClick={() => handleReject(item)}
-                            disabled={isProcessing}
-                          >
-                            <XCircle size={15} className="mr-1" />
-                            {isProcessing ? 'Đang xử lý...' : 'Từ chối duyệt phép'}
-                          </Button>
+                        {item.isDroppedOut ? (
+                          <span className="text-xs font-semibold" style={{ color: '#dc2626' }}>
+                            Học sinh đã nghỉ bỏ học — không thể tương tác duyệt phép.
+                          </span>
+                        ) : (
+                          <>
+                            {isPending && (
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                onClick={() => handleReject(item)}
+                                disabled={isProcessing}
+                              >
+                                <XCircle size={15} className="mr-1" />
+                                {isProcessing ? 'Đang xử lý...' : 'Từ chối duyệt phép'}
+                              </Button>
+                            )}
+                            <Button
+                              variant="primary"
+                              size="sm"
+                              onClick={() => handleApprove(item)}
+                              disabled={isProcessing}
+                            >
+                              <CheckCircle size={15} className="mr-1" />
+                              {isProcessing ? 'Đang xử lý...' : (isPending ? 'Đồng ý duyệt phép' : 'Duyệt lại phép')}
+                            </Button>
+                          </>
                         )}
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          onClick={() => handleApprove(item)}
-                          disabled={isProcessing}
-                        >
-                          <CheckCircle size={15} className="mr-1" />
-                          {isProcessing ? 'Đang xử lý...' : (isPending ? 'Đồng ý duyệt phép' : 'Duyệt lại phép')}
-                        </Button>
                       </div>
                     </div>
                   </CardBody>

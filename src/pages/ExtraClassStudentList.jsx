@@ -7,7 +7,9 @@ import { Button } from '../components/ui/Button';
 import { 
   fetchExtraClasses, 
   fetchAllExtraClassStudents, 
-  sortExtraClassStudents 
+  fetchStudents,
+  sortExtraClassStudents,
+  isStudentDroppedOut
 } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { 
@@ -34,6 +36,7 @@ export function ExtraClassStudentList() {
 
   const [extraClasses, setExtraClasses] = useState([]);
   const [allStudents, setAllStudents] = useState([]);
+  const [droppedSet, setDroppedSet] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [selectedClassId, setSelectedClassId] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -49,10 +52,19 @@ export function ExtraClassStudentList() {
     const loadData = async () => {
       try {
         setLoading(true);
-        const [classesData, studentsData] = await Promise.all([
+        const [classesData, studentsData, regularStudents] = await Promise.all([
           fetchExtraClasses(),
-          fetchAllExtraClassStudents()
+          fetchAllExtraClassStudents(),
+          fetchStudents()
         ]);
+        const dSet = new Set();
+        (regularStudents || []).forEach(st => {
+          if (isStudentDroppedOut(st)) {
+            if (st.id) dSet.add(st.id);
+            if (st.mahs) dSet.add(st.mahs.trim().toUpperCase());
+          }
+        });
+        setDroppedSet(dSet);
         setExtraClasses(classesData);
         setAllStudents(studentsData);
 
@@ -393,22 +405,32 @@ export function ExtraClassStudentList() {
                       </tr>
                     </thead>
                     <tbody>
-                      {filteredStudents.map((st, idx) => (
-                        <tr key={st.id || `${selectedClass.id}_${st.mahs}_${idx}`}>
+                      {filteredStudents.map((st, idx) => {
+                        const droppedOut = isStudentDroppedOut(st) || droppedSet.has(st.id) || droppedSet.has((st.mahs || '').trim().toUpperCase());
+                        return (
+                        <tr key={st.id || `${selectedClass.id}_${st.mahs}_${idx}`} style={droppedOut ? { opacity: 0.6 } : undefined}>
                           <td style={{ textAlign: 'center', fontWeight: 600, color: 'var(--text-muted)' }}>
                             {idx + 1}
                           </td>
                           <td>
-                            <span className="student-mahs-badge">{st.mahs || '---'}</span>
+                            <span className="student-mahs-badge" style={droppedOut ? { textDecoration: 'line-through' } : undefined}>{st.mahs || '---'}</span>
                           </td>
                           <td>
-                            <span className="student-name-text">{st.hoten || '---'}</span>
+                            <span className="student-name-text" style={droppedOut ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : undefined}>
+                              {st.hoten || '---'}
+                            </span>
+                            {droppedOut && (
+                              <span style={{ display: 'inline-block', marginLeft: '6px', fontSize: '0.68rem', padding: '1px 6px', borderRadius: '999px', background: 'rgba(239, 68, 68, 0.12)', color: '#dc2626', fontWeight: 600 }}>
+                                Nghỉ bỏ học
+                              </span>
+                            )}
                           </td>
                           <td style={{ textAlign: 'center' }}>
                             <span className="student-class-badge">{st.tenlop || st.lop || '---'}</span>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>

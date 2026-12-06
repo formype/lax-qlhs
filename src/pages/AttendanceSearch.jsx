@@ -7,7 +7,7 @@ import { Card, CardBody } from '../components/ui/Card';
 import { Select, Input } from '../components/ui/Input';
 import { DayPicker, MonthPicker } from '../components/ui/DatePicker';
 import { Button } from '../components/ui/Button';
-import { getAttendanceHistory, fetchStudents, fetchClasses, fetchSystemSettings, updateAttendanceStudent, submitAttendancePendingRequest, approveAttendancePendingRequest, rejectAttendancePendingRequest, createNotification } from '../lib/firebase';
+import { getAttendanceHistory, fetchStudents, fetchClasses, fetchSystemSettings, updateAttendanceStudent, submitAttendancePendingRequest, approveAttendancePendingRequest, rejectAttendancePendingRequest, createNotification, isStudentDroppedOut } from '../lib/firebase';
 import { parseISO, format, addDays, parse, getMonth } from 'date-fns';
 import { FileText, Download, XCircle, CheckCircle, AlertCircle, Eye, Camera, Upload, X, Clock } from 'lucide-react';
 import { ProofImagePreview, ABSENCE_REASONS, SICK_REASONS } from '../components/ui/ProofImagePreview';
@@ -35,6 +35,7 @@ const buildFlatAttendanceData = (history, studentsData) => {
           mahs: student.mahs || '',
           hoten: student.hoten || '',
           khoi: student.khoi || '',
+          isDroppedOut: isStudentDroppedOut(student),
           status: status,
           reason: att.reasons ? att.reasons[studentId] : (status === 'absent_p' ? 'Việc riêng' : null),
           proofImage: att.proofs ? att.proofs[studentId] : null,
@@ -234,7 +235,7 @@ export function AttendanceSearch() {
         }
       });
 
-      let studentsToCheck = allStudents;
+      let studentsToCheck = allStudents.filter(s => !isStudentDroppedOut(s));
       if (isGiaovienOnly) {
          studentsToCheck = studentsToCheck.filter(s => s.tenlop === teacherClass);
       } else {
@@ -375,6 +376,7 @@ export function AttendanceSearch() {
   };
 
   const handleOpenDetail = (record) => {
+    if (record?.isDroppedOut) return;
     setSelectedRecord(record);
     setFormError('');
     setLocalPreview(null);
@@ -1139,8 +1141,17 @@ export function AttendanceSearch() {
                 </thead>
                 <tbody>
                   {paginatedData.map((v) => (
-                    <tr key={v.id}>
-                      <td className="font-semibold text-dark">{v.hoten}</td>
+                    <tr key={v.id} style={v.isDroppedOut ? { opacity: 0.65 } : undefined}>
+                      <td className="font-semibold text-dark">
+                        <span style={v.isDroppedOut ? { textDecoration: 'line-through', color: 'var(--text-muted)' } : undefined}>
+                          {v.hoten}
+                        </span>
+                        {v.isDroppedOut && (
+                          <span style={{ display: 'inline-block', marginLeft: '6px', fontSize: '0.68rem', padding: '1px 6px', borderRadius: '999px', background: 'rgba(239, 68, 68, 0.12)', color: '#dc2626', fontWeight: 600 }}>
+                            Nghỉ bỏ học
+                          </span>
+                        )}
+                      </td>
                       <td><span className="class-badge-modern table-badge">{v.className}</span></td>
                       <td>
                         <div className="flex flex-col text-xs gap-1">
@@ -1195,7 +1206,7 @@ export function AttendanceSearch() {
                         )}
                       </td>
                       <td style={{ textAlign: 'center' }}>
-                        {v.status !== 'unattended' && (
+                        {v.status !== 'unattended' && !v.isDroppedOut && (
                           <button 
                             className="action-btn view-btn mx-auto" 
                             onClick={() => handleOpenDetail(v)}
