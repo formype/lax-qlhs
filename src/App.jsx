@@ -36,8 +36,10 @@ import { App as CapacitorApp } from '@capacitor/app';
 import { getSystemConfig } from './lib/firebase';
 import { APP_VERSION, isUpdateRequired } from './config';
 import { Button } from './components/ui/Button';
+import { ChristmasEffects } from './components/ui/ChristmasEffects';
 import { X } from 'lucide-react';
 import './App.css';
+import './styles/christmas-theme.css';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, isMaintenanceMode } = useAuth();
@@ -198,13 +200,31 @@ const UpdateChecker = () => {
 function AppRoutes() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { activeTheme } = useAuth();
 
   useEffect(() => {
-    // Initial Dark Mode load
-    if (localStorage.getItem('darkMode') === 'true') {
+    const isChristmas = activeTheme === 'christmas';
+    const lastAppliedTheme = localStorage.getItem('qlhs_last_applied_theme');
+
+    document.body.classList.toggle('theme-christmas', isChristmas);
+
+    if (isChristmas) {
       document.body.classList.add('dark');
+    } else {
+      if (lastAppliedTheme === 'christmas' || localStorage.getItem('darkMode') !== 'true') {
+        document.body.classList.remove('dark');
+        if (lastAppliedTheme === 'christmas') {
+          localStorage.setItem('darkMode', 'false');
+        }
+      } else {
+        document.body.classList.add('dark');
+      }
     }
 
+    localStorage.setItem('qlhs_last_applied_theme', activeTheme);
+  }, [activeTheme]);
+
+  useEffect(() => {
     const listenerPromise = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
       if (location.pathname === '/') {
         CapacitorApp.exitApp();
@@ -224,6 +244,7 @@ function AppRoutes() {
 
   return (
     <div className="app-shell">
+      {activeTheme === 'christmas' && <ChristmasEffects />}
       <UpdateChecker />
       <Routes>
         <Route path="/login" element={<Login />} />

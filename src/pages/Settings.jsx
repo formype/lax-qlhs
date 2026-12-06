@@ -3,16 +3,35 @@ import { useNavigate } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { Card, CardBody } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { LogOut, User as UserIcon, Database, Moon, Users, BookOpen, Calendar, Save, RefreshCw, DownloadCloud, UploadCloud, Trash2, AlertTriangle, Wrench } from 'lucide-react';
+import { LogOut, User as UserIcon, Database, Moon, Users, BookOpen, Calendar, Save, RefreshCw, DownloadCloud, UploadCloud, Trash2, AlertTriangle, Wrench, Palette, Check } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchSystemSettings, updateSystemSettings, exportDatabase, importDatabase, deleteAllData, updateSystemConfig } from '../lib/firebase';
 import JSZip from 'jszip';
 import { saveAs } from 'file-saver';
 import './Settings.css';
 
+const SYSTEM_THEMES = [
+  {
+    id: 'default',
+    name: 'Mặc định',
+    emoji: '✨',
+    description: 'Giao diện xanh dương hiện đại, nhẹ nhàng',
+    swatches: ['#0ea5e9', '#6366f1', '#f1f5f9']
+  },
+  {
+    id: 'christmas',
+    name: 'Giáng Sinh (Noel)',
+    emoji: '🎄',
+    description: 'Đêm tuyết phủ, ông già Noel cưỡi tuần lộc & tự động bật Chế độ tối',
+    swatches: ['#0b1922', '#2d6a4f', '#d4af37']
+  }
+];
+
 export function Settings() {
-  const { user, logout, isMaintenanceMode } = useAuth();
+  const { user, logout, isMaintenanceMode, activeTheme } = useAuth();
   const navigate = useNavigate();
+  const isAdminUser = Boolean(user && (user.role?.includes('admin') || user.role?.includes('vip-admin')));
+  const [savingTheme, setSavingTheme] = React.useState(false);
   const [academicSettings, setAcademicSettings] = React.useState({
     semester1StartDate: '2026-09-07',
     semester2StartDate: '2027-01-18',
@@ -112,16 +131,22 @@ export function Settings() {
     }
   };
 
+  const isChristmasTheme = activeTheme === 'christmas';
+
   React.useEffect(() => {
     fetchSystemSettings().then(data => setAcademicSettings(data));
-    const currentMode = localStorage.getItem('darkMode') === 'true';
-    setIsDarkMode(currentMode);
-    if (currentMode) {
-      document.body.classList.add('dark');
-    }
   }, []);
 
+  React.useEffect(() => {
+    if (isChristmasTheme) {
+      setIsDarkMode(true);
+    } else {
+      setIsDarkMode(localStorage.getItem('darkMode') === 'true');
+    }
+  }, [isChristmasTheme]);
+
   const toggleDarkMode = () => {
+    if (isChristmasTheme) return;
     const newMode = !isDarkMode;
     setIsDarkMode(newMode);
     localStorage.setItem('darkMode', String(newMode));
@@ -145,6 +170,22 @@ export function Settings() {
       alert("Đã lưu cấu hình năm học thành công!");
     } else {
       alert("Có lỗi xảy ra khi lưu cấu hình.");
+    }
+  };
+
+  const handleChangeTheme = async (themeId) => {
+    if (!isAdminUser || savingTheme || activeTheme === themeId) return;
+    try {
+      setSavingTheme(true);
+      const res = await updateSystemConfig({ activeTheme: themeId });
+      if (!res.success) {
+        alert("Lỗi khi cập nhật theme hệ thống: " + (res.error?.message || res.error));
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Đã xảy ra lỗi khi đổi theme: " + err.message);
+    } finally {
+      setSavingTheme(false);
     }
   };
 
@@ -301,15 +342,27 @@ export function Settings() {
             </CardBody>
           </Card>
           
-          <Card className="settings-item" onClick={toggleDarkMode} style={{ cursor: 'pointer' }}>
+          <Card
+            className="settings-item"
+            onClick={toggleDarkMode}
+            style={{ cursor: isChristmasTheme ? 'not-allowed' : 'pointer' }}
+          >
             <CardBody className="flex-between">
               <div className="flex-row gap-3">
                 <Moon size={20} className="text-muted" />
-                <span>Chế độ tối (Dark mode)</span>
+                <div>
+                  <span>Chế độ tối (Dark mode)</span>
+                  {isChristmasTheme && (
+                    <p className="text-xs text-muted" style={{ margin: 0, marginTop: '2px' }}>
+                      Tự động bật bắt buộc cho chủ đề Giáng Sinh
+                    </p>
+                  )}
+                </div>
               </div>
               <div className={`toggle-switch ${isDarkMode ? 'active' : ''}`} style={{ 
                 width: '44px', height: '24px', background: isDarkMode ? 'var(--success)' : 'var(--border-color)', 
-                borderRadius: '12px', position: 'relative', transition: 'background 0.3s'
+                borderRadius: '12px', position: 'relative', transition: 'background 0.3s',
+                opacity: isChristmasTheme ? 0.85 : 1
               }}>
                 <div className="toggle-knob" style={{ 
                   width: '20px', height: '20px', background: 'white', borderRadius: '50%', 
@@ -318,6 +371,62 @@ export function Settings() {
               </div>
             </CardBody>
           </Card>
+
+          {isAdminUser && (
+            <Card className="settings-item" style={{ cursor: 'default' }}>
+              <CardBody>
+                <div className="flex-between">
+                  <div className="flex-row gap-3">
+                    <Palette size={20} className="text-primary" />
+                    <div>
+                      <span style={{ fontWeight: 500 }}>Quản lý Themes hệ thống</span>
+                      <p className="text-xs text-muted" style={{ margin: 0, marginTop: '2px' }}>
+                        Thay đổi sẽ tự động áp dụng cho toàn bộ tài khoản trong hệ thống
+                      </p>
+                    </div>
+                  </div>
+                  {savingTheme && <span className="text-xs text-muted">Đang áp dụng...</span>}
+                </div>
+
+                <div className="theme-picker-grid">
+                  {SYSTEM_THEMES.map((theme) => {
+                    const isSelected = activeTheme === theme.id;
+                    return (
+                      <button
+                        key={theme.id}
+                        type="button"
+                        disabled={savingTheme}
+                        className={`theme-option-card ${isSelected ? 'active' : ''}`}
+                        onClick={() => handleChangeTheme(theme.id)}
+                      >
+                        <div className="theme-option-header">
+                          <span className="theme-option-title">
+                            <span>{theme.emoji}</span>
+                            <span>{theme.name}</span>
+                          </span>
+                          {isSelected && (
+                            <span className="theme-active-badge" style={{ display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                              <Check size={12} /> Đang dùng
+                            </span>
+                          )}
+                        </div>
+                        <span className="theme-option-desc">{theme.description}</span>
+                        <div className="theme-swatch-row">
+                          {theme.swatches.map((color) => (
+                            <span
+                              key={color}
+                              className="theme-swatch-dot"
+                              style={{ backgroundColor: color }}
+                            />
+                          ))}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </CardBody>
+            </Card>
+          )}
 
           {user?.role?.includes('vip-admin') && (
             <Card className="settings-item" onClick={isProcessing ? undefined : handleToggleMaintenance} style={{ cursor: isProcessing ? 'wait' : 'pointer' }}>

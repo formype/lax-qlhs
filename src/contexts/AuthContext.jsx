@@ -19,11 +19,12 @@ if (!localSessionId) {
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [systemConfig, setSystemConfig] = useState({
+  const [systemConfig, setSystemConfig] = useState(() => ({
     latestVersion: '1.0.0',
     downloadLink: '',
-    maintenanceMode: false
-  });
+    maintenanceMode: false,
+    activeTheme: (typeof window !== 'undefined' && localStorage.getItem('qlhs_active_theme')) || 'default'
+  }));
   
   const isAppActiveRef = useRef(true);
   const currentRemoteSessionIdRef = useRef(null);
@@ -35,10 +36,13 @@ export const AuthProvider = ({ children }) => {
     const unsubscribeConfig = onSnapshot(configDocRef, (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
+        const resolvedTheme = data.activeTheme || 'default';
+        localStorage.setItem('qlhs_active_theme', resolvedTheme);
         setSystemConfig({
           latestVersion: data.latestVersion || '1.0.0',
           downloadLink: data.downloadLink || '',
-          maintenanceMode: Boolean(data.maintenanceMode)
+          maintenanceMode: Boolean(data.maintenanceMode),
+          activeTheme: resolvedTheme
         });
       }
     }, (err) => {
@@ -170,6 +174,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const isMaintenanceMode = Boolean(systemConfig.maintenanceMode);
+  const activeTheme = systemConfig.activeTheme || 'default';
 
   return (
     <AuthContext.Provider value={{ 
@@ -179,7 +184,8 @@ export const AuthProvider = ({ children }) => {
       logout, 
       updateContextUser,
       systemConfig,
-      isMaintenanceMode
+      isMaintenanceMode,
+      activeTheme
     }}>
       {!loading && children}
     </AuthContext.Provider>
