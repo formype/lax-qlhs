@@ -1900,6 +1900,14 @@ export const fetchClassSanitationByWeek = async (week) => {
 };
 
 // --- WEEKLY EMULATION (TÍNH THI ĐUA TUẦN) ---
+export const getAbsentPPenalty = (rawReason) => {
+  const reasonLower = String(rawReason || 'Việc riêng').trim().toLowerCase();
+  if (reasonLower.includes('gxn')) return 0; // Bệnh có GXN: 0đ
+  if (reasonLower.includes('nhà có tang') || reasonLower.includes('tang')) return 0; // Nhà có tang: 0đ
+  if (reasonLower.includes('bệnh') || reasonLower.includes('benh')) return 0.5; // Bệnh thông thường (hoặc bệnh không GXN): -0.5đ
+  return 1; // Việc riêng (hoặc lý do khác): -1đ
+};
+
 export const saveWeeklyEmulation = async (week, data, user) => {
   try {
     const weekStr = String(week);

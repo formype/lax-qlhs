@@ -34,7 +34,8 @@ import {
   fetchAttendanceByDateRange,
   saveWeeklyEmulation,
   fetchWeeklyEmulation,
-  deleteWeeklyEmulation
+  deleteWeeklyEmulation,
+  getAbsentPPenalty
 } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import ExcelJS from 'exceljs';
@@ -89,6 +90,10 @@ export function WeeklyEmulation() {
   // Custom penalties for unlisted violations: { [violationId]: number }
   const [customPenalties, setCustomPenalties] = useState({});
   const [isUnlistedConfirmed, setIsUnlistedConfirmed] = useState(false);
+
+  // Frozen snapshot when Admin saves weekly emulation results
+  const [frozenResults, setFrozenResults] = useState(null);
+  const [frozenMeta, setFrozenMeta] = useState(null);
 
   // Detail Modal
   const [detailClass, setDetailClass] = useState(null);
@@ -214,12 +219,24 @@ export function WeeklyEmulation() {
           setExcelFileName(savedEmulation.data.excelFileName || 'Dữ liệu đã lưu trước đó');
           setCustomPenalties(savedEmulation.data.customPenalties || {});
           setIsUnlistedConfirmed(!!savedEmulation.data.unlistedConfirmed);
+          if (Array.isArray(savedEmulation.data.frozenResults) && savedEmulation.data.frozenResults.length > 0) {
+            setFrozenResults(savedEmulation.data.frozenResults);
+            setFrozenMeta({
+              savedAt: savedEmulation.data.savedAt || '',
+              savedBy: savedEmulation.data.savedBy || savedEmulation.updatedBy || 'Admin'
+            });
+          } else {
+            setFrozenResults(null);
+            setFrozenMeta(null);
+          }
         } else {
           // If no saved emulation for this week, clear previous week's excel draft
           setExcelData({});
           setExcelFileName('');
           setCustomPenalties({});
           setIsUnlistedConfirmed(false);
+          setFrozenResults(null);
+          setFrozenMeta(null);
         }
       } catch (err) {
         console.error("Lỗi tải dữ liệu tuần:", err);
@@ -383,6 +400,8 @@ export function WeeklyEmulation() {
 
       setExcelData(parsed);
       setExcelFileName(file.name);
+      setFrozenResults(null);
+      setFrozenMeta(null);
       showToast(`Đã nạp dữ liệu học tập thành công cho ${count} lớp từ file ${file.name}!`);
     } catch (err) {
       console.error(err);
@@ -402,6 +421,8 @@ export function WeeklyEmulation() {
 
   // Handle custom penalty input change
   const handleCustomPenaltyChange = (violationId, val) => {
+    setFrozenResults(null);
+    setFrozenMeta(null);
     setCustomPenalties(prev => ({
       ...prev,
       [violationId]: val
@@ -421,8 +442,11 @@ export function WeeklyEmulation() {
     return 'Khác';
   };
 
-  // Compute Full Emulation Results for all classes
+  // Compute Full Emulation Results for all classes (returns frozen snapshot if already saved)
   const emulationResults = useMemo(() => {
+    if (Array.isArray(frozenResults) && frozenResults.length > 0) {
+      return frozenResults;
+    }
     // 1. Calculate raw scores for all classes
     const list = classes.map(c => {
       const clsName = c.tenlop;
@@ -483,12 +507,12 @@ export function WeeklyEmulation() {
               });
             } else if (status === 'absent_p') {
               // Vắng có phép:
-              // Nếu lý do là Bệnh -> không trừ điểm (0đ)
-              // Nếu lý do là Việc riêng (hoặc khác) -> trừ 0.5 điểm mỗi lượt
+              // - Bệnh có GXN: 0đ
+              // - Nhà có tang: 0đ
+              // - Bệnh thông thường (hoặc bệnh không có GXN): -0.5đ/lượt
+              // - Việc riêng (hoặc khác): -1đ/lượt
               const rawReason = att.reasons?.[studentId] || 'Việc riêng';
-              const reasonLower = rawReason.trim().toLowerCase();
-              const isSick = reasonLower.includes('bệnh') || reasonLower.includes('benh');
-              const penalty = isSick ? 0 : 0.5;
+              const penalty = getAbsentPPenalty(rawReason);
 
               totalAttendanceDeduction += penalty;
               const st = studentMap[studentId];
@@ -561,7 +585,7 @@ export function WeeklyEmulation() {
     });
 
     return list;
-  }, [classes, excelData, weekViolations, customPenalties, sanitationDeductions, weekAttendance, studentMap]);
+  }, [frozenResults, classes, excelData, weekViolations, customPenalties, sanitationDeductions, weekAttendance, studentMap]);
 
   // Filtered by selected grade tab
   const filteredResults = useMemo(() => {
@@ -600,17 +624,25 @@ export function WeeklyEmulation() {
 
     setSaving(true);
     try {
+      const savedAt = new Date().toISOString();
+      const savedBy = user?.fullName || user?.username || 'Admin';
+      const sanitizedSnapshot = JSON.parse(JSON.stringify(emulationResults));
       const payload = {
         excelData,
         excelFileName,
         customPenalties,
         unlistedConfirmed: isUnlistedConfirmed,
-        savedAt: new Date().toISOString()
+        frozenResults: sanitizedSnapshot,
+        isFrozen: true,
+        savedAt,
+        savedBy
       };
 
       const res = await saveWeeklyEmulation(selectedWeek, payload, user);
       if (res.success) {
-        showToast("Đã lưu kết quả tính thi đua tuần thành công!");
+        setFrozenResults(sanitizedSnapshot);
+        setFrozenMeta({ savedAt, savedBy });
+        showToast("Đã lưu và chốt cố định kết quả tính thi đua tuần thành công!");
       } else {
         alert("Lỗi khi lưu kết quả thi đua: " + res.error);
       }
@@ -642,6 +674,8 @@ export function WeeklyEmulation() {
         setExcelFileName('');
         setCustomPenalties({});
         setIsUnlistedConfirmed(false);
+        setFrozenResults(null);
+        setFrozenMeta(null);
         showToast(`Đã xóa kết quả thi đua ${selectedWeekLabel} thành công!`);
       } else {
         alert("Lỗi khi xóa kết quả thi đua: " + res.error);
@@ -921,6 +955,40 @@ export function WeeklyEmulation() {
                     <AlertTriangle size={16} />
                     <strong>Chưa có dữ liệu học tập:</strong> Vui lòng chọn file Excel để nạp điểm sổ đầu bài online.
                   </span>
+                </div>
+              )}
+
+              {frozenResults && frozenResults.length > 0 && (
+                <div style={{
+                  marginTop: '10px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '8px',
+                  padding: '8px 12px',
+                  borderRadius: '8px',
+                  background: 'rgba(16, 185, 129, 0.1)',
+                  border: '1px solid rgba(16, 185, 129, 0.3)',
+                  color: '#047857',
+                  fontSize: '0.82rem'
+                }}>
+                  <span>
+                    <strong>Kết quả tuần đã được lưu cố định</strong>
+                    {frozenMeta?.savedBy ? ` (bởi ${frozenMeta.savedBy})` : ''} — Thay đổi phép vắng sau khi lưu sẽ không làm đổi điểm thi đua tuần.
+                  </span>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setFrozenResults(null);
+                      setFrozenMeta(null);
+                      showToast("Đã mở khóa tính lại từ dữ liệu chuyên cần hiện tại. Hãy bấm Lưu kết quả thi đua để chốt lại.");
+                    }}
+                    style={{ fontSize: '0.76rem', padding: '4px 10px', height: 'auto' }}
+                  >
+                    Tính lại từ dữ liệu mới
+                  </Button>
                 </div>
               )}
             </div>

@@ -22,7 +22,8 @@ import {
   fetchAllViolations,
   fetchStudents,
   fetchAttendanceByDateRange,
-  fetchWeeklyEmulation
+  fetchWeeklyEmulation,
+  getAbsentPPenalty
 } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import './WeeklyEmulation.css';
@@ -69,6 +70,7 @@ export function WeeklyEmulationTracking() {
   const [excelData, setExcelData] = useState({});
   const [excelFileName, setExcelFileName] = useState('');
   const [customPenalties, setCustomPenalties] = useState({});
+  const [frozenResults, setFrozenResults] = useState(null);
 
   // Detail Modal
   const [detailClass, setDetailClass] = useState(null);
@@ -183,10 +185,16 @@ export function WeeklyEmulationTracking() {
           setExcelData(savedEmulation.data.excelData || {});
           setExcelFileName(savedEmulation.data.excelFileName || 'Dữ liệu Sổ đầu bài');
           setCustomPenalties(savedEmulation.data.customPenalties || {});
+          if (Array.isArray(savedEmulation.data.frozenResults) && savedEmulation.data.frozenResults.length > 0) {
+            setFrozenResults(savedEmulation.data.frozenResults);
+          } else {
+            setFrozenResults(null);
+          }
         } else {
           setExcelData({});
           setExcelFileName('');
           setCustomPenalties({});
+          setFrozenResults(null);
         }
       } catch (err) {
         console.error("Lỗi tải dữ liệu tuần:", err);
@@ -295,8 +303,11 @@ export function WeeklyEmulationTracking() {
     return 'Khác';
   };
 
-  // Compute Full Emulation Results for all classes
+  // Compute Full Emulation Results for all classes (returns frozen snapshot if already saved by Admin)
   const emulationResults = useMemo(() => {
+    if (Array.isArray(frozenResults) && frozenResults.length > 0) {
+      return frozenResults;
+    }
     const list = classes.map(c => {
       const clsName = c.tenlop;
       const grade = getCleanGrade(c);
@@ -355,9 +366,7 @@ export function WeeklyEmulationTracking() {
               });
             } else if (status === 'absent_p') {
               const rawReason = att.reasons?.[studentId] || 'Việc riêng';
-              const reasonLower = rawReason.trim().toLowerCase();
-              const isSick = reasonLower.includes('bệnh') || reasonLower.includes('benh');
-              const penalty = isSick ? 0 : 0.5;
+              const penalty = getAbsentPPenalty(rawReason);
 
               totalAttendanceDeduction += penalty;
               const st = studentMap[studentId];
@@ -429,7 +438,7 @@ export function WeeklyEmulationTracking() {
     });
 
     return list;
-  }, [classes, excelData, weekViolations, customPenalties, sanitationDeductions, weekAttendance, studentMap]);
+  }, [frozenResults, classes, excelData, weekViolations, customPenalties, sanitationDeductions, weekAttendance, studentMap]);
 
   // Filtered by selected grade tab
   const filteredResults = useMemo(() => {
