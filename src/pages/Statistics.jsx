@@ -229,6 +229,8 @@ export function Statistics() {
       if (reasonFilter !== 'all') {
          if (reasonFilter === 'absent_no_reason' && a.status === 'absent_kp') {
             // Match
+         } else if (reasonFilter === 'Bệnh có GXN') {
+            if (a.reason !== 'Bệnh có GXN' && a.reason !== 'Bệnh') return false;
          } else if (a.reason !== reasonFilter) {
             return false;
          }
@@ -379,10 +381,12 @@ export function Statistics() {
      filteredStudentsForStats.forEach(s => {
         studentMap[s.id] = {
            mahs: s.mahs, hoten: s.hoten, className: s.tenlop,
-           present: 0, absent_p: 0, absent_kp: 0, absent_benh: 0, absent_viecrieng: 0, total_absent: 0,
+           present: 0, absent_p: 0, absent_kp: 0, absent_benh: 0, absent_viecrieng: 0, absent_nhatang: 0, total_absent: 0,
            absences: []
         };
      });
+
+     const isSickReason = (r) => r === 'Bệnh' || r === 'Bệnh có GXN' || r === 'Bệnh thông thường';
 
      filteredAttendance.forEach(a => {
         if (!studentMap[a.studentId]) return;
@@ -394,8 +398,9 @@ export function Statistics() {
         else {
            if (a.status === 'absent_p') {
               s.absent_p++;
-              if (a.reason === 'Bệnh') { s.absent_benh++; }
-              else if (a.reason === 'Việc riêng') { s.absent_viecrieng++; }
+              if (isSickReason(a.reason)) { s.absent_benh++; }
+              else if (a.reason === 'Nhà có tang') { s.absent_nhatang++; }
+              else if (a.reason === 'Việc riêng' || !a.reason) { s.absent_viecrieng++; }
            } else if (a.status === 'absent_kp') {
               s.absent_kp++;
            }
@@ -411,6 +416,7 @@ export function Statistics() {
      let absent_kp = 0;
      let absent_benh = 0;
      let absent_viecrieng = 0;
+     let absent_nhatang = 0;
      let total_absent_students = 0;
 
      const studentList = Object.values(studentMap)
@@ -421,13 +427,16 @@ export function Statistics() {
           if (s.absent_kp > 0) absent_kp++;
           if (s.absent_benh > 0) absent_benh++;
           if (s.absent_viecrieng > 0) absent_viecrieng++;
+          if (s.absent_nhatang > 0) absent_nhatang++;
 
           return {
              ...s,
+             absentDetails_total: formatAbsenceDetails(s.absences),
              absentDetails_p: formatAbsenceDetails(s.absences.filter(x => x.status === 'absent_p')),
              absentDetails_kp: formatAbsenceDetails(s.absences.filter(x => x.status === 'absent_kp')),
-             absentDetails_benh: formatAbsenceDetails(s.absences.filter(x => x.reason === 'Bệnh')),
-             absentDetails_viecrieng: formatAbsenceDetails(s.absences.filter(x => x.reason === 'Việc riêng'))
+             absentDetails_benh: formatAbsenceDetails(s.absences.filter(x => isSickReason(x.reason))),
+             absentDetails_nhatang: formatAbsenceDetails(s.absences.filter(x => x.reason === 'Nhà có tang')),
+             absentDetails_viecrieng: formatAbsenceDetails(s.absences.filter(x => x.status === 'absent_p' && (x.reason === 'Việc riêng' || !x.reason)))
           };
        })
        .sort((a, b) => b.total_absent - a.total_absent);
@@ -440,7 +449,7 @@ export function Statistics() {
      
      return { 
         present: perfect_attendance_count, 
-        absent_p, absent_kp, absent_benh, absent_viecrieng, 
+        absent_p, absent_kp, absent_benh, absent_viecrieng, absent_nhatang,
         total_absent: total_absent_students,
         studentList, pieData 
      };
@@ -526,6 +535,7 @@ export function Statistics() {
      if (modalType === 'attendance_absent_p') return attendanceStats.studentList.filter(s => s.absent_p > 0);
      if (modalType === 'attendance_absent_kp') return attendanceStats.studentList.filter(s => s.absent_kp > 0);
      if (modalType === 'attendance_absent_benh') return attendanceStats.studentList.filter(s => s.absent_benh > 0);
+     if (modalType === 'attendance_absent_nhatang') return attendanceStats.studentList.filter(s => s.absent_nhatang > 0);
      if (modalType === 'attendance_absent_viecrieng') return attendanceStats.studentList.filter(s => s.absent_viecrieng > 0);
      return [];
   }, [modalType, attendanceStats.studentList, violationStats.studentList]);
@@ -577,9 +587,11 @@ export function Statistics() {
          s.hoten || '',
          s.className || '',
          modalType === 'attendance_present' ? s.present : 
+            modalType === 'attendance_absent_total' ? s.absentDetails_total :
             modalType === 'attendance_absent_p' ? s.absentDetails_p :
             modalType === 'attendance_absent_kp' ? s.absentDetails_kp :
-            modalType === 'attendance_absent_benh' ? s.absentDetails_benh : s.absentDetails_viecrieng
+            modalType === 'attendance_absent_benh' ? s.absentDetails_benh :
+            modalType === 'attendance_absent_nhatang' ? s.absentDetails_nhatang : s.absentDetails_viecrieng
        ]);
     } else {
        tableColumn = ["STT", "Họ và tên", "Lớp", "Lỗi vi phạm"];
@@ -668,9 +680,11 @@ export function Statistics() {
         s.hoten || '',
         s.className || '',
         modalType === 'attendance_present' ? s.present : 
+            modalType === 'attendance_absent_total' ? s.absentDetails_total :
             modalType === 'attendance_absent_p' ? s.absentDetails_p :
             modalType === 'attendance_absent_kp' ? s.absentDetails_kp :
-            modalType === 'attendance_absent_benh' ? s.absentDetails_benh : s.absentDetails_viecrieng
+            modalType === 'attendance_absent_benh' ? s.absentDetails_benh :
+            modalType === 'attendance_absent_nhatang' ? s.absentDetails_nhatang : s.absentDetails_viecrieng
       ] : [
         index + 1,
         s.hoten || '',
@@ -852,7 +866,9 @@ export function Statistics() {
                    onChange={(e) => setReasonFilter(e.target.value)}
                    options={[
                      { value: 'all', label: 'Tất cả lý do' },
-                     { value: 'Bệnh', label: 'Bệnh' },
+                     { value: 'Bệnh có GXN', label: 'Bệnh có GXN' },
+                     { value: 'Bệnh thông thường', label: 'Bệnh thông thường' },
+                     { value: 'Nhà có tang', label: 'Nhà có tang' },
                      { value: 'Việc riêng', label: 'Việc riêng' },
                      ...(statusFilter === 'all' ? [{ value: 'absent_no_reason', label: 'Không có lý do (Không phép)' }] : [])
                    ]}
@@ -910,6 +926,12 @@ export function Statistics() {
                         <div className="stat-left-col">
                            <span className="stat-title">Vắng vì bệnh</span>
                            <span className="stat-value">{attendanceStats.absent_benh}</span>
+                        </div>
+                     </div>
+                     <div className="premium-stat-card" onClick={() => { setModalType('attendance_absent_nhatang'); setModalTitle('Học sinh vắng vì nhà có tang'); setShowModal(true); }}>
+                        <div className="stat-left-col">
+                           <span className="stat-title">Nhà có tang</span>
+                           <span className="stat-value">{attendanceStats.absent_nhatang}</span>
                         </div>
                      </div>
                      <div className="premium-stat-card" onClick={() => { setModalType('attendance_absent_viecrieng'); setModalTitle('Học sinh vắng việc riêng'); setShowModal(true); }}>
@@ -1078,9 +1100,11 @@ export function Statistics() {
                                          <td className="font-bold text-gray-900 text-center">{s.present}</td>
                                       ) : (
                                          <td className="text-sm text-gray-700">
-                                            {modalType === 'attendance_absent_p' ? s.absentDetails_p :
+                                            {modalType === 'attendance_absent_total' ? s.absentDetails_total :
+                                             modalType === 'attendance_absent_p' ? s.absentDetails_p :
                                              modalType === 'attendance_absent_kp' ? s.absentDetails_kp :
                                              modalType === 'attendance_absent_benh' ? s.absentDetails_benh :
+                                             modalType === 'attendance_absent_nhatang' ? s.absentDetails_nhatang :
                                              modalType === 'attendance_absent_viecrieng' ? s.absentDetails_viecrieng : ''}
                                          </td>
                                       )}

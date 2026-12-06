@@ -6,6 +6,7 @@ import { Button } from '../components/ui/Button';
 import { fetchClasses, fetchStudents, saveAttendance, getAttendanceForDateClass, createNotification } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { CheckCircle, XCircle, UserCheck } from 'lucide-react';
+import { ABSENCE_REASONS } from '../components/ui/ProofImagePreview';
 import { format } from 'date-fns';
 import './Attendance.css';
 
@@ -65,7 +66,8 @@ export function Attendance() {
           studentsData.forEach(s => {
             newAtt[s.id] = existingData.records[s.id] || 'present';
             if (existingData.reasons && existingData.reasons[s.id]) {
-              newReasons[s.id] = existingData.reasons[s.id];
+              const r = existingData.reasons[s.id];
+              newReasons[s.id] = r === 'Bệnh' ? 'Bệnh có GXN' : r;
             }
           });
         } else {
@@ -303,8 +305,9 @@ export function Attendance() {
                               onChange={(e) => { e.stopPropagation(); updateDetailReason(s.id, e.target.value); }}
                               onClick={(e) => e.stopPropagation()}
                             >
-                              <option value="Việc riêng">Việc riêng</option>
-                              <option value="Bệnh">Bệnh</option>
+                              {ABSENCE_REASONS.map(r => (
+                                <option key={r.value} value={r.value}>{r.label}</option>
+                              ))}
                             </select>
                           )}
                         </div>

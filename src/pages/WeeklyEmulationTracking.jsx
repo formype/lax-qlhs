@@ -369,7 +369,7 @@ export function WeeklyEmulationTracking() {
                 date: att.date,
                 session: att.session || 'Sáng',
                 status: 'absent_p',
-                statusLabel: isSick ? 'Vắng có phép (Bệnh)' : 'Vắng có phép (Việc riêng)',
+                statusLabel: `Vắng có phép (${rawReason})`,
                 reason: rawReason,
                 penalty
               });

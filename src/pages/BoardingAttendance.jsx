@@ -7,9 +7,10 @@ import { Card, CardBody } from '../components/ui/Card';
 import { Select, Input } from '../components/ui/Input';
 import { DayPicker, MonthPicker } from '../components/ui/DatePicker';
 import { Button } from '../components/ui/Button';
-import { getAttendanceHistory, fetchStudents, fetchClasses, fetchSystemSettings, updateAttendanceStudent, createNotification } from '../lib/firebase';
+import { getAttendanceHistory, fetchStudents, fetchClasses, fetchSystemSettings, updateAttendanceStudent, submitAttendancePendingRequest, approveAttendancePendingRequest, rejectAttendancePendingRequest, createNotification } from '../lib/firebase';
 import { parseISO, format, addDays, parse, getMonth } from 'date-fns';
-import { FileText, Download, XCircle, CheckCircle, Eye, Camera, Upload, X, AlertTriangle, ExternalLink } from 'lucide-react';
+import { FileText, Download, XCircle, CheckCircle, Eye, Camera, Upload, X, AlertTriangle, Clock } from 'lucide-react';
+import { ProofImagePreview, ABSENCE_REASONS, SICK_REASONS } from '../components/ui/ProofImagePreview';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ExcelJS from 'exceljs';
@@ -17,37 +18,36 @@ import { saveAs } from 'file-saver';
 import './Search.css'; // Reuse core search UI styles
 import './AttendanceSearch.css';
 
-const ProofImagePreview = ({ url, localPreview, labelText }) => {
-  const [isImageError, setIsImageError] = useState(false);
-  const targetUrl = localPreview || url;
-  if (!targetUrl) return null;
-
-  let imgSrc = targetUrl;
-  if (!localPreview) {
-    const driveMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-    if (driveMatch) {
-      imgSrc = `https://drive.google.com/uc?id=${driveMatch[1]}`;
-    }
-  }
-
-  return (
-    <>
-      {!isImageError ? (
-        <img 
-          src={imgSrc} 
-          alt="Minh chứng" 
-          onClick={() => window.open(targetUrl, '_blank')} 
-          style={{ maxWidth: '100%', maxHeight: '200px', borderRadius: '8px', border: '1px solid var(--border-color)', cursor: 'pointer', marginTop: '8px' }} 
-          title="Nhấn để xem ảnh lớn"
-          onError={() => setIsImageError(true)}
-        />
-      ) : (
-        <a href={url} target="_blank" rel="noopener noreferrer" className="btn btn-secondary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', marginTop: '8px' }}>
-          <ExternalLink size={16} className="mr-1" /> {labelText || 'Mở file minh chứng'}
-        </a>
-      )}
-    </>
-  );
+const buildFlatBoardingData = (history, studentsData) => {
+  const flatData = [];
+  (history || []).forEach(att => {
+    if (!att.records) return;
+    Object.keys(att.records).forEach(studentId => {
+      const status = att.records[studentId];
+      const student = studentsData.find(s => s.id === studentId);
+      if (student) {
+        flatData.push({
+          id: `${att.id}_${studentId}`,
+          date: att.date,
+          session: att.session || 'Sáng',
+          className: att.className,
+          studentId: studentId,
+          mahs: student.mahs || '',
+          hoten: student.hoten || '',
+          khoi: student.khoi || '',
+          bantru: student.bantru || false,
+          status: status,
+          reason: att.reasons ? att.reasons[studentId] : (status === 'absent_p' ? 'Việc riêng' : null),
+          proofImage: att.proofs ? att.proofs[studentId] : null,
+          pendingRequest: att.pendingRequests ? att.pendingRequests[studentId] : null,
+          createdBy: att.createdBy || 'Hệ thống',
+          updatedBy: att.updatedBy ? att.updatedBy[studentId] : null,
+          updatedAt: att.updatedAt
+        });
+      }
+    });
+  });
+  return flatData;
 };
 
 export function BoardingAttendance() {
@@ -62,8 +62,13 @@ export function BoardingAttendance() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [proofImage, setProofImage] = useState(null);
   const [updateReason, setUpdateReason] = useState('Việc riêng');
+  const [formError, setFormError] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
   const { user } = useAuth();
+
+  const isAdminOrVip = user?.role?.includes('admin') || user?.role?.includes('vip-admin');
+  const isGiamthi = user?.role?.includes('giamthi');
+  const isGiaovienOnly = user?.role?.includes('giaovien') && !isAdminOrVip && !isGiamthi;
 
   // Filters state
   const [boardingFilter, setBoardingFilter] = useState('yes'); // yes, no, all
@@ -80,7 +85,6 @@ export function BoardingAttendance() {
   const [targetValueClass, setTargetValueClass] = useState('');
   const [targetValueStudentId, setTargetValueStudentId] = useState('');
   
-  const isGiaovienOnly = user?.role?.includes('giaovien') && !user?.role?.includes('admin') && !user?.role?.includes('vip-admin') && !user?.role?.includes('giamthi');
   const [teacherClass, setTeacherClass] = useState(null);
   const [teacherStudents, setTeacherStudents] = useState([]);
 
@@ -100,33 +104,7 @@ export function BoardingAttendance() {
         fetchSystemSettings()
       ]);
       
-      const flatData = [];
-      history.forEach(att => {
-        if (!att.records) return;
-        Object.keys(att.records).forEach(studentId => {
-          const status = att.records[studentId];
-          const student = studentsData.find(s => s.id === studentId);
-          if (student) {
-            flatData.push({
-              id: `${att.id}_${studentId}`,
-              date: att.date,
-              session: att.session || 'Sáng',
-              className: att.className,
-              studentId: studentId,
-              mahs: student.mahs || '',
-              hoten: student.hoten || '',
-              khoi: student.khoi || '',
-              bantru: student.bantru || false,
-              status: status,
-              reason: att.reasons ? att.reasons[studentId] : (status === 'absent_p' ? 'Việc riêng' : null),
-              proofImage: att.proofs ? att.proofs[studentId] : null,
-              createdBy: att.createdBy || 'Hệ thống',
-              updatedBy: att.updatedBy ? att.updatedBy[studentId] : null,
-              updatedAt: att.updatedAt
-            });
-          }
-        });
-      });
+      const flatData = buildFlatBoardingData(history, studentsData);
 
       setAttendanceData(flatData);
       setClasses(classesData);
@@ -147,6 +125,22 @@ export function BoardingAttendance() {
     };
     loadData();
   }, []);
+
+  const refreshBoardingData = async () => {
+    const [freshAttData, studentsData] = await Promise.all([
+      getAttendanceHistory(),
+      allStudents.length > 0 ? Promise.resolve(allStudents) : fetchStudents()
+    ]);
+    setAttendanceData(buildFlatBoardingData(freshAttData, studentsData));
+  };
+
+  useEffect(() => {
+    const handleExternalUpdate = () => {
+      refreshBoardingData();
+    };
+    window.addEventListener('attendance-updated', handleExternalUpdate);
+    return () => window.removeEventListener('attendance-updated', handleExternalUpdate);
+  }, [allStudents]);
 
   const gradeOptions = useMemo(() => {
     const grades = [...new Set(classes.map(c => c.khoi).filter(Boolean))];
@@ -339,7 +333,26 @@ export function BoardingAttendance() {
 
   const handleOpenDetail = (record) => {
     setSelectedRecord(record);
-    setProofImage(record.proofImage || '');
+    setFormError('');
+    if (record.status === 'absent_kp') {
+      setProofImage(record.pendingRequest?.proofImage || record.proofImage || '');
+      setUpdateReason(record.pendingRequest?.requestedReason || 'Việc riêng');
+    } else if (record.status === 'absent_p') {
+      if (record.pendingRequest?.status === 'pending') {
+        setProofImage(record.pendingRequest?.proofImage || '');
+        setUpdateReason(record.pendingRequest?.requestedReason || 'Bệnh có GXN');
+      } else if (isGiamthi && !isAdminOrVip) {
+        setProofImage('');
+        setUpdateReason('Bệnh có GXN');
+      } else {
+        setProofImage(record.proofImage || '');
+        const normalizedReason = record.reason === 'Bệnh' ? 'Bệnh có GXN' : (record.reason || 'Việc riêng');
+        setUpdateReason(normalizedReason);
+      }
+    } else {
+      setProofImage(record.proofImage || '');
+      setUpdateReason('Việc riêng');
+    }
     setIsModalOpen(true);
   };
 
@@ -347,6 +360,7 @@ export function BoardingAttendance() {
     setIsModalOpen(false);
     setSelectedRecord(null);
     setProofImage('');
+    setFormError('');
   };
 
   const handleImageUpload = (e) => {
@@ -380,6 +394,7 @@ export function BoardingAttendance() {
         ctx.drawImage(img, 0, 0, width, height);
         const dataUrl = canvas.toDataURL('image/jpeg', 0.7);
         setProofImage(dataUrl);
+        setFormError('');
       };
       img.src = event.target.result;
     };
@@ -388,74 +403,307 @@ export function BoardingAttendance() {
 
   const handleUpdateStatus = async () => {
     if (!selectedRecord) return;
+    setFormError('');
+    const updaterName = user?.fullName || user?.username || (isGiamthi ? 'Giám thị' : 'Giáo viên');
+    const roleLabel = isAdminOrVip ? 'Admin' : (isGiamthi ? 'Giám thị' : 'Giáo viên');
+
+    if (selectedRecord.status === 'absent_kp') {
+      if (!isAdminOrVip) {
+        if (!proofImage) {
+          const msg = 'Từ chối duyệt phép: Tài khoản giáo viên và giám thị bắt buộc phải upload ảnh minh chứng (chụp ảnh hoặc tải ảnh lên) trước khi gửi duyệt phép.';
+          setFormError(msg);
+          alert(msg);
+          return;
+        }
+
+        setIsUpdating(true);
+        const result = await submitAttendancePendingRequest({
+          date: selectedRecord.date,
+          session: selectedRecord.session,
+          className: selectedRecord.className,
+          studentId: selectedRecord.studentId,
+          requestType: 'kp_to_p',
+          currentStatus: 'absent_kp',
+          currentReason: null,
+          requestedStatus: 'absent_p',
+          requestedReason: updateReason,
+          proofImage,
+          requestedBy: updaterName,
+          requestedById: user?.id || '',
+          requestedByRole: roleLabel
+        });
+        setIsUpdating(false);
+
+        if (result.success) {
+          await createNotification(
+            `${roleLabel} ${updaterName} gửi minh chứng đề nghị duyệt phép (Không phép → Có phép) cho HS ${selectedRecord.hoten} lớp ${selectedRecord.className}. Lý do: ${updateReason}`,
+            ['admin', 'vip-admin'],
+            [],
+            {
+              type: 'attendance_pending_approval',
+              requestType: 'kp_to_p',
+              recordId: selectedRecord.id,
+              studentId: selectedRecord.studentId,
+              studentName: selectedRecord.hoten,
+              className: selectedRecord.className,
+              currentStatus: 'absent_kp',
+              requestedStatus: 'absent_p',
+              requestedReason: updateReason,
+              status: 'absent_p',
+              reason: updateReason,
+              date: selectedRecord.date,
+              session: selectedRecord.session,
+              proofImage,
+              updatedBy: updaterName,
+              requestedByRole: roleLabel
+            }
+          );
+          alert('Đã ghi nhận minh chứng và gửi thông báo cho Admin / VIP-Admin! Trạng thái sẽ chuyển sang Có phép sau khi Admin / VIP-Admin xem xét và đồng ý.');
+          await refreshBoardingData();
+          handleCloseDetail();
+        } else {
+          alert('Gửi yêu cầu thất bại: ' + result.error);
+        }
+        return;
+      }
+
+      setIsUpdating(true);
+      const result = await updateAttendanceStudent(
+        selectedRecord.date,
+        selectedRecord.session,
+        selectedRecord.className,
+        selectedRecord.studentId,
+        'absent_p',
+        proofImage || selectedRecord.proofImage || null,
+        updaterName,
+        updateReason
+      );
+      setIsUpdating(false);
+      if (result.success) {
+        alert('Duyệt phép & cập nhật chuyên cần thành công!');
+        createNotification(
+          `Admin ${updaterName} đã duyệt phép (Không phép → Có phép) cho học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className}. Lý do: ${updateReason}`,
+          [],
+          [selectedRecord.className],
+          {
+            type: 'attendance_approval',
+            recordId: selectedRecord.id,
+            studentName: selectedRecord.hoten,
+            className: selectedRecord.className,
+            status: 'absent_p',
+            reason: updateReason,
+            date: selectedRecord.date,
+            session: selectedRecord.session,
+            proofImage: proofImage || selectedRecord.proofImage,
+            updatedBy: updaterName
+          }
+        );
+        await refreshBoardingData();
+        handleCloseDetail();
+      } else {
+        alert("Cập nhật thất bại: " + result.error);
+      }
+      return;
+    }
+
+    if (selectedRecord.status === 'absent_p') {
+      if (isGiamthi && !isAdminOrVip) {
+        if (!proofImage) {
+          const msg = 'Từ chối chuyển trạng thái: Giám thị bắt buộc phải upload ảnh minh chứng (chụp ảnh hoặc tải ảnh lên) khi đề nghị chuyển sang lý do bệnh.';
+          setFormError(msg);
+          alert(msg);
+          return;
+        }
+
+        setIsUpdating(true);
+        const currentReason = selectedRecord.reason || 'Việc riêng';
+        const result = await submitAttendancePendingRequest({
+          date: selectedRecord.date,
+          session: selectedRecord.session,
+          className: selectedRecord.className,
+          studentId: selectedRecord.studentId,
+          requestType: 'reason_to_sick',
+          currentStatus: 'absent_p',
+          currentReason,
+          requestedStatus: 'absent_p',
+          requestedReason: updateReason,
+          proofImage,
+          requestedBy: updaterName,
+          requestedById: user?.id || '',
+          requestedByRole: roleLabel
+        });
+        setIsUpdating(false);
+
+        if (result.success) {
+          await createNotification(
+            `Giám thị ${updaterName} gửi minh chứng đề nghị chuyển lý do nghỉ (${currentReason} → ${updateReason}) cho HS ${selectedRecord.hoten} lớp ${selectedRecord.className}`,
+            ['admin', 'vip-admin'],
+            [],
+            {
+              type: 'attendance_pending_approval',
+              requestType: 'reason_to_sick',
+              recordId: selectedRecord.id,
+              studentId: selectedRecord.studentId,
+              studentName: selectedRecord.hoten,
+              className: selectedRecord.className,
+              currentStatus: 'absent_p',
+              currentReason,
+              requestedStatus: 'absent_p',
+              requestedReason: updateReason,
+              status: 'absent_p',
+              reason: updateReason,
+              date: selectedRecord.date,
+              session: selectedRecord.session,
+              proofImage,
+              updatedBy: updaterName,
+              requestedByRole: roleLabel
+            }
+          );
+          alert('Đã ghi nhận minh chứng và gửi thông báo cho Admin / VIP-Admin! Trạng thái sẽ được chuyển sau khi Admin / VIP-Admin xem xét và đồng ý.');
+          await refreshBoardingData();
+          handleCloseDetail();
+        } else {
+          alert('Gửi yêu cầu thất bại: ' + result.error);
+        }
+        return;
+      }
+
+      if (isAdminOrVip) {
+        setIsUpdating(true);
+        const result = await updateAttendanceStudent(
+          selectedRecord.date,
+          selectedRecord.session,
+          selectedRecord.className,
+          selectedRecord.studentId,
+          'absent_p',
+          proofImage || null,
+          updaterName,
+          updateReason
+        );
+        setIsUpdating(false);
+        if (result.success) {
+          alert('Cập nhật lý do nghỉ & minh chứng thành công!');
+          createNotification(
+            `Admin ${updaterName} đã cập nhật lý do vắng có phép cho học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className} thành: ${updateReason}`,
+            [],
+            [selectedRecord.className],
+            {
+              type: 'attendance_approval',
+              recordId: selectedRecord.id,
+              studentName: selectedRecord.hoten,
+              className: selectedRecord.className,
+              status: 'absent_p',
+              reason: updateReason,
+              date: selectedRecord.date,
+              session: selectedRecord.session,
+              proofImage: proofImage || selectedRecord.proofImage,
+              updatedBy: updaterName
+            }
+          );
+          await refreshBoardingData();
+          handleCloseDetail();
+        } else {
+          alert('Cập nhật thất bại: ' + result.error);
+        }
+      }
+    }
+  };
+
+  const handleApprovePending = async () => {
+    if (!selectedRecord || !selectedRecord.pendingRequest || !isAdminOrVip) return;
     setIsUpdating(true);
-    const updaterName = user?.fullName || user?.username || 'Giáo viên';
-    const result = await updateAttendanceStudent(selectedRecord.date, selectedRecord.session, selectedRecord.className, selectedRecord.studentId, 'absent_p', proofImage, updaterName, updateReason);
+    const adminName = user?.fullName || user?.username || 'Admin';
+    const req = selectedRecord.pendingRequest;
+    const finalReason = updateReason || req.requestedReason || 'Việc riêng';
+    const finalProof = proofImage || req.proofImage || selectedRecord.proofImage || null;
+
+    const result = await approveAttendancePendingRequest({
+      date: selectedRecord.date,
+      session: selectedRecord.session,
+      className: selectedRecord.className,
+      studentId: selectedRecord.studentId,
+      approvedStatus: req.requestedStatus || 'absent_p',
+      approvedReason: finalReason,
+      proofImage: finalProof,
+      approvedBy: adminName
+    });
     setIsUpdating(false);
+
     if (result.success) {
-      alert('Cập nhật chi tiết chuyên cần thành công!');
-      createNotification(
-        `Tài khoản ${updaterName} đã điều chỉnh phép vắng cho học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className}. Lý do: ${updateReason}`,
-        ['admin', 'vip-admin'], // Gửi cho admin/vip-admin
-        [selectedRecord.className], // Gửi cho giáo viên chủ nhiệm
-        { 
-          type: 'attendance_approval', 
+      const actionDesc = req.requestType === 'reason_to_sick'
+        ? `chuyển lý do vắng (${req.currentReason || 'Việc riêng'} → ${finalReason})`
+        : `duyệt phép (Không phép → Có phép - ${finalReason})`;
+
+      await createNotification(
+        `Admin ${adminName} đã đồng ý ${actionDesc} cho học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className}`,
+        [],
+        [selectedRecord.className],
+        {
+          type: 'attendance_review_result',
+          reviewOutcome: 'approved',
           recordId: selectedRecord.id,
           studentName: selectedRecord.hoten,
           className: selectedRecord.className,
           status: 'absent_p',
-          reason: updateReason,
+          reason: finalReason,
           date: selectedRecord.date,
           session: selectedRecord.session,
-          proofImage: proofImage || selectedRecord.proofImage,
-          updatedBy: updaterName
+          proofImage: finalProof,
+          updatedBy: adminName
         }
       );
-      setAttendanceData(prev => prev.map(item => {
-        if (item.id === selectedRecord.id) {
-          return { ...item, status: 'absent_p', reason: updateReason, proofImage: proofImage, updatedBy: updaterName, updatedAt: { toMillis: () => Date.now() } };
-        }
-        return item;
-      }));
-
-      // Refresh lại dữ liệu từ server
-      const freshAttData = await getAttendanceHistory();
-      
-      const flatData = [];
-      const classesData = await fetchClasses();
-      const studentsData = await fetchStudents();
-      freshAttData.forEach(att => {
-        const studentIds = Object.keys(att.status || {});
-        
-        studentIds.forEach(studentId => {
-          const status = att.status[studentId];
-          const student = studentsData.find(s => s.id === studentId);
-          if (student) {
-            flatData.push({
-              id: `${att.id}_${studentId}`,
-              date: att.date,
-              session: att.session || 'Sáng',
-              className: att.className,
-              studentId: studentId,
-              mahs: student.mahs || '',
-              hoten: student.hoten || '',
-              khoi: student.khoi || '',
-              bantru: student.bantru || false,
-              status: status,
-              reason: att.reasons ? att.reasons[studentId] : (status === 'absent_p' ? 'Việc riêng' : null),
-              proofImage: att.proofs ? att.proofs[studentId] : null,
-              createdBy: att.createdBy || 'Hệ thống',
-              updatedBy: att.updatedBy ? att.updatedBy[studentId] : null,
-              updatedAt: att.updatedAt
-            });
-          }
-        });
-      });
-
-      setAttendanceData(flatData);
+      alert('Đã đồng ý duyệt và cập nhật trạng thái thành công!');
+      await refreshBoardingData();
       handleCloseDetail();
     } else {
-      alert("Cập nhật thất bại: " + result.error);
+      alert('Phê duyệt thất bại: ' + result.error);
+    }
+  };
+
+  const handleRejectPending = async () => {
+    if (!selectedRecord || !selectedRecord.pendingRequest || !isAdminOrVip) return;
+    const reasonInput = window.prompt('Nhập lý do từ chối minh chứng (có thể để trống):', 'Minh chứng chưa phù hợp / chưa rõ ràng');
+    if (reasonInput === null) return;
+
+    setIsUpdating(true);
+    const adminName = user?.fullName || user?.username || 'Admin';
+    const req = selectedRecord.pendingRequest;
+    const finalRejectReason = reasonInput.trim() || 'Minh chứng chưa phù hợp';
+
+    const result = await rejectAttendancePendingRequest({
+      date: selectedRecord.date,
+      session: selectedRecord.session,
+      className: selectedRecord.className,
+      studentId: selectedRecord.studentId,
+      rejectedBy: adminName,
+      rejectReason: finalRejectReason
+    });
+    setIsUpdating(false);
+
+    if (result.success) {
+      await createNotification(
+        `Admin ${adminName} đã từ chối yêu cầu duyệt phép của học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className}. Lý do: ${finalRejectReason}`,
+        [],
+        [selectedRecord.className],
+        {
+          type: 'attendance_review_result',
+          reviewOutcome: 'rejected',
+          recordId: selectedRecord.id,
+          studentName: selectedRecord.hoten,
+          className: selectedRecord.className,
+          status: selectedRecord.status,
+          reason: finalRejectReason,
+          date: selectedRecord.date,
+          session: selectedRecord.session,
+          proofImage: req.proofImage || null,
+          updatedBy: adminName
+        }
+      );
+      alert('Đã từ chối yêu cầu duyệt phép.');
+      await refreshBoardingData();
+      handleCloseDetail();
+    } else {
+      alert('Thao tác thất bại: ' + result.error);
     }
   };
 
@@ -832,8 +1080,34 @@ export function BoardingAttendance() {
                         )}
                       </td>
                       <td className="font-medium">
-                        {v.status === 'absent_p' && <span style={{ color: '#3b82f6' }}>Có phép (P)</span>}
-                        {v.status === 'absent_kp' && <span style={{ color: '#ef4444' }}>Không phép (KP)</span>}
+                        {v.status === 'absent_p' && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            <span style={{ color: '#3b82f6' }}>Có phép (P)</span>
+                            {v.reason && (
+                              <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{v.reason}</span>
+                            )}
+                            {v.pendingRequest?.status === 'pending' && (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', width: 'fit-content', fontSize: '0.7rem', padding: '1px 6px', borderRadius: '999px', background: 'rgba(245, 158, 11, 0.15)', color: '#d97706', fontWeight: 600 }}>
+                                <Clock size={11} /> Chờ duyệt đổi ({v.pendingRequest.requestedReason})
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {v.status === 'absent_kp' && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                            <span style={{ color: '#ef4444' }}>Không phép (KP)</span>
+                            {v.pendingRequest?.status === 'pending' && (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', width: 'fit-content', fontSize: '0.7rem', padding: '1px 6px', borderRadius: '999px', background: 'rgba(245, 158, 11, 0.15)', color: '#d97706', fontWeight: 600 }}>
+                                <Clock size={11} /> Chờ Admin duyệt phép
+                              </span>
+                            )}
+                            {v.pendingRequest?.status === 'rejected' && (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', width: 'fit-content', fontSize: '0.7rem', padding: '1px 6px', borderRadius: '999px', background: 'rgba(239, 68, 68, 0.12)', color: '#dc2626', fontWeight: 600 }}>
+                                Từ chối duyệt phép
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </td>
                       <td style={{ textAlign: 'center' }}>
                         <button 
@@ -863,7 +1137,15 @@ export function BoardingAttendance() {
         </div>
       </div>
 
-      {isModalOpen && selectedRecord && createPortal(
+      {isModalOpen && selectedRecord && (() => {
+        const pendingReq = selectedRecord.pendingRequest;
+        const isPendingApproval = pendingReq?.status === 'pending';
+        const isRejectedApproval = pendingReq?.status === 'rejected';
+        const canActOnKp = isAdminOrVip || isGiamthi || (isGiaovienOnly && teacherClass === selectedRecord.className);
+        const canGiamthiConvertReason = isGiamthi && !isAdminOrVip && selectedRecord.status === 'absent_p' && (selectedRecord.reason || 'Việc riêng') === 'Việc riêng';
+        const canAdminEditP = isAdminOrVip && selectedRecord.status === 'absent_p' && !isPendingApproval;
+
+        return createPortal(
         <div className="modal-overlay" onClick={handleCloseDetail}>
           <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: '500px' }}>
             <div className="modal-header">
@@ -910,9 +1192,72 @@ export function BoardingAttendance() {
                   </div>
                 )}
 
-                {selectedRecord.status === 'absent_kp' && (user?.role?.includes('giamthi') || user?.role?.includes('admin') || user?.role?.includes('vip-admin') || (isGiaovienOnly && teacherClass === selectedRecord.className)) && (
-                  <div className="upload-proof-section mt-4 p-4 rounded" style={{ backgroundColor: 'rgba(239,68,68,0.05)', border: '1px dashed #ef4444' }}>
-                    <p className="text-sm text-center mb-3 text-dark">Học sinh đang vắng không phép. Bạn có thể bổ sung đơn xin phép và đổi trạng thái thành có phép.</p>
+                {selectedRecord.proofImage && (
+                  <div className="upload-proof-section mt-3 text-center">
+                    <p className="text-sm font-semibold mb-2">Minh chứng:</p>
+                    <div className="image-preview">
+                      <ProofImagePreview url={selectedRecord.proofImage} localPreview={null} labelText="Mở file minh chứng" />
+                    </div>
+                  </div>
+                )}
+
+                {isPendingApproval && (
+                  <div className="upload-proof-section mt-3 p-4 rounded" style={{ backgroundColor: 'rgba(245, 158, 11, 0.08)', border: '1px solid #f59e0b' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: '#b45309', fontWeight: 700, marginBottom: '8px', fontSize: '0.92rem' }}>
+                      <Clock size={16} /> Yêu cầu chờ Admin / VIP-Admin xem xét duyệt
+                    </div>
+                    <div className="text-sm text-dark" style={{ display: 'flex', flexDirection: 'column', gap: '4px', marginBottom: '10px' }}>
+                      <div><strong>Người đề nghị:</strong> {pendingReq.requestedBy} ({pendingReq.requestedByRole || 'Cán bộ'})</div>
+                      <div>
+                        <strong>Nội dung:</strong>{' '}
+                        {pendingReq.requestType === 'reason_to_sick'
+                          ? `Chuyển lý do: ${pendingReq.currentReason || 'Việc riêng'} → ${pendingReq.requestedReason}`
+                          : `Chuyển phép: Vắng không phép → Vắng có phép (${pendingReq.requestedReason})`}
+                      </div>
+                      {pendingReq.requestedAt && (
+                        <div className="text-xs text-muted">Thời gian gửi: {formatTimestamp(pendingReq.requestedAt)}</div>
+                      )}
+                    </div>
+
+                    {pendingReq.proofImage && (
+                      <div className="image-preview text-center mb-3">
+                        <p className="text-xs font-semibold text-dark mb-1">Minh chứng đính kèm yêu cầu:</p>
+                        <ProofImagePreview url={pendingReq.proofImage} localPreview={null} labelText="Mở file minh chứng" />
+                      </div>
+                    )}
+
+                    {isAdminOrVip && (
+                      <div className="flex-row justify-center items-center mt-3" style={{ borderTop: '1px solid rgba(245, 158, 11, 0.3)', paddingTop: '10px' }}>
+                        <span className="text-sm mr-2 text-dark font-medium">Lý do khi duyệt:</span>
+                        <select
+                          className="input-select text-sm p-1"
+                          style={{ width: 'auto', display: 'inline-block' }}
+                          value={updateReason}
+                          onChange={(e) => setUpdateReason(e.target.value)}
+                        >
+                          {ABSENCE_REASONS.map(r => (
+                            <option key={r.value} value={r.value}>{r.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {isRejectedApproval && (
+                  <div className="mt-3 p-3 rounded text-sm" style={{ backgroundColor: 'rgba(239, 68, 68, 0.08)', border: '1px solid #ef4444', color: '#b91c1c' }}>
+                    <strong>Yêu cầu trước đó đã bị từ chối</strong> bởi {pendingReq.reviewedBy || 'Admin'}
+                    {pendingReq.rejectReason ? `: "${pendingReq.rejectReason}"` : '.'} Vui lòng kiểm tra và upload minh chứng phù hợp nếu gửi lại.
+                  </div>
+                )}
+
+                {selectedRecord.status === 'absent_kp' && canActOnKp && !(isAdminOrVip && isPendingApproval) && (
+                  <div className="upload-proof-section mt-3 p-4 rounded" style={{ backgroundColor: 'rgba(239,68,68,0.05)', border: '1px dashed #ef4444' }}>
+                    <p className="text-sm text-center mb-3 text-dark">
+                      {isAdminOrVip
+                        ? 'Học sinh đang vắng không phép. Admin có thể bổ sung đơn xin phép và chuyển trạng thái thành có phép.'
+                        : 'Học sinh đang vắng không phép. Vui lòng upload minh chứng (bắt buộc) để gửi Admin / VIP-Admin xem xét duyệt phép.'}
+                    </p>
                     
                     <div className="flex-row gap-2 justify-center mb-3">
                       <label className="btn btn-secondary btn-sm flex-center cursor-pointer" style={{ backgroundColor: 'white' }}>
@@ -933,42 +1278,157 @@ export function BoardingAttendance() {
                         value={updateReason}
                         onChange={(e) => setUpdateReason(e.target.value)}
                       >
-                        <option value="Việc riêng">Việc riêng</option>
-                        <option value="Bệnh">Bệnh</option>
+                        {ABSENCE_REASONS.map(r => (
+                          <option key={r.value} value={r.value}>{r.label}</option>
+                        ))}
                       </select>
                     </div>
 
-                    {proofImage && (
+                    {proofImage && proofImage !== selectedRecord.proofImage && proofImage !== pendingReq?.proofImage && (
                       <div className="image-preview mt-3 text-center">
-                        <p className="text-xs text-muted mb-2">Minh chứng:</p>
-                        <ProofImagePreview url={proofImage} localPreview={null} labelText="Xem file minh chứng" />
+                        <p className="text-xs text-muted mb-2">Minh chứng đã chọn:</p>
+                        <ProofImagePreview url={proofImage} localPreview={null} labelText="Mở file minh chứng" />
+                      </div>
+                    )}
+
+                    {formError && (
+                      <div className="mt-3 p-2 rounded text-xs font-medium text-center" style={{ backgroundColor: 'rgba(239,68,68,0.12)', color: '#dc2626' }}>
+                        {formError}
                       </div>
                     )}
                   </div>
                 )}
 
-                {(selectedRecord.status === 'absent_p' || selectedRecord.status === 'present') && proofImage && (
-                  <div className="upload-proof-section mt-4">
-                    <p className="text-sm font-semibold mb-2">Minh chứng:</p>
-                    <div className="image-preview text-center">
-                      <ProofImagePreview url={proofImage} localPreview={null} labelText="Mở file minh chứng" />
+                {canGiamthiConvertReason && (
+                  <div className="upload-proof-section mt-3 p-4 rounded" style={{ backgroundColor: 'rgba(59, 130, 246, 0.06)', border: '1px dashed #3b82f6' }}>
+                    <p className="text-sm text-center mb-3 text-dark font-medium">
+                      Đề nghị chuyển từ <strong>Việc riêng</strong> sang lý do <strong>Bệnh</strong> (bắt buộc upload minh chứng để Admin / VIP-Admin xét duyệt).
+                    </p>
+
+                    <div className="flex-row gap-2 justify-center mb-3">
+                      <label className="btn btn-secondary btn-sm flex-center cursor-pointer" style={{ backgroundColor: 'white' }}>
+                        <Camera size={16} className="mr-1" /> Chụp ảnh
+                        <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={handleImageUpload} />
+                      </label>
+                      <label className="btn btn-secondary btn-sm flex-center cursor-pointer" style={{ backgroundColor: 'white' }}>
+                        <Upload size={16} className="mr-1" /> Tải ảnh lên
+                        <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImageUpload} />
+                      </label>
                     </div>
+
+                    <div className="flex-row justify-center mb-3 items-center">
+                      <span className="text-sm mr-2 text-dark font-medium">Lý do bệnh mới:</span>
+                      <select
+                        className="input-select text-sm p-1"
+                        style={{ width: 'auto', display: 'inline-block' }}
+                        value={updateReason}
+                        onChange={(e) => setUpdateReason(e.target.value)}
+                      >
+                        {SICK_REASONS.map(r => (
+                          <option key={r.value} value={r.value}>{r.label}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {proofImage && proofImage !== pendingReq?.proofImage && (
+                      <div className="image-preview mt-3 text-center">
+                        <p className="text-xs text-muted mb-2">Minh chứng đính kèm:</p>
+                        <ProofImagePreview url={proofImage} localPreview={null} labelText="Mở file minh chứng" />
+                      </div>
+                    )}
+
+                    {formError && (
+                      <div className="mt-3 p-2 rounded text-xs font-medium text-center" style={{ backgroundColor: 'rgba(239,68,68,0.12)', color: '#dc2626' }}>
+                        {formError}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {canAdminEditP && (
+                  <div className="upload-proof-section mt-3 p-4 rounded" style={{ backgroundColor: 'rgba(59, 130, 246, 0.06)', border: '1px dashed #3b82f6' }}>
+                    <p className="text-sm text-center mb-3 text-dark font-medium">
+                      Chuyển trạng thái / điều chỉnh lý do nghỉ (Admin / VIP-Admin thực hiện trực tiếp)
+                    </p>
+
+                    <div className="flex-row justify-center mb-3 items-center">
+                      <span className="text-sm mr-2 text-dark font-medium">Lý do nghỉ:</span>
+                      <select
+                        className="input-select text-sm p-1"
+                        style={{ width: 'auto', display: 'inline-block' }}
+                        value={updateReason}
+                        onChange={(e) => setUpdateReason(e.target.value)}
+                      >
+                        {ABSENCE_REASONS.map(r => (
+                          <option key={r.value} value={r.value}>{r.label}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="flex-row gap-2 justify-center mb-2">
+                      <label className="btn btn-secondary btn-sm flex-center cursor-pointer" style={{ backgroundColor: 'white' }}>
+                        <Camera size={16} className="mr-1" /> Chụp ảnh minh chứng
+                        <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={handleImageUpload} />
+                      </label>
+                      <label className="btn btn-secondary btn-sm flex-center cursor-pointer" style={{ backgroundColor: 'white' }}>
+                        <Upload size={16} className="mr-1" /> Tải ảnh lên
+                        <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImageUpload} />
+                      </label>
+                    </div>
+
+                    {proofImage && proofImage !== selectedRecord.proofImage && (
+                      <div className="image-preview mt-3 text-center">
+                        <p className="text-xs text-muted mb-2">Minh chứng mới:</p>
+                        <ProofImagePreview url={proofImage} localPreview={null} labelText="Mở file minh chứng" />
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
             </div>
-            <div className="modal-footer">
+            <div className="modal-footer" style={{ flexWrap: 'wrap', gap: '8px' }}>
               <Button variant="secondary" onClick={handleCloseDetail}>Đóng</Button>
-              {selectedRecord.status === 'absent_kp' && (user?.role?.includes('giamthi') || user?.role?.includes('admin') || user?.role?.includes('vip-admin') || (isGiaovienOnly && teacherClass === selectedRecord.className)) && (
+
+              {isAdminOrVip && isPendingApproval && (
+                <>
+                  <Button variant="danger" onClick={handleRejectPending} disabled={isUpdating}>
+                    Từ chối
+                  </Button>
+                  <Button variant="primary" onClick={handleApprovePending} disabled={isUpdating}>
+                    {isUpdating ? 'Đang xử lý...' : (pendingReq.requestType === 'reason_to_sick' ? 'Đồng ý chuyển' : 'Đồng ý duyệt phép')}
+                  </Button>
+                </>
+              )}
+
+              {selectedRecord.status === 'absent_kp' && canActOnKp && !(isAdminOrVip && isPendingApproval) && (
                 <Button variant="primary" onClick={handleUpdateStatus} disabled={isUpdating}>
-                  {isUpdating ? 'Đang cập nhật...' : 'Duyệt phép & Lưu'}
+                  {isUpdating
+                    ? 'Đang gửi...'
+                    : isAdminOrVip
+                      ? 'Duyệt phép & Lưu'
+                      : (isPendingApproval ? 'Cập nhật yêu cầu duyệt phép' : 'Gửi yêu cầu duyệt phép')}
+                </Button>
+              )}
+
+              {canGiamthiConvertReason && (
+                <Button variant="primary" onClick={handleUpdateStatus} disabled={isUpdating}>
+                  {isUpdating
+                    ? 'Đang gửi...'
+                    : (isPendingApproval ? 'Cập nhật yêu cầu chuyển' : 'Gửi yêu cầu chuyển sang Bệnh')}
+                </Button>
+              )}
+
+              {canAdminEditP && (
+                <Button variant="primary" onClick={handleUpdateStatus} disabled={isUpdating}>
+                  {isUpdating ? 'Đang cập nhật...' : 'Cập nhật lý do & Lưu'}
                 </Button>
               )}
             </div>
           </div>
         </div>,
         document.body
-      )}
+      );
+      })()}
     </>
   );
 }

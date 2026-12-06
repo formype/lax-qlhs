@@ -1374,6 +1374,14 @@ export const saveAttendance = async (date, session, className, attendanceData, c
   }
 };
 
+const getAttendanceDocRef = (date, session, className) => {
+  const cleanDate = sanitizeDate(date) || date;
+  const cleanSession = (session === 'Chiều' || session === 'afternoon') ? 'Chiều' : 'Sáng';
+  const safeClassName = sanitizeText(className, 50).replace(/\//g, '-');
+  const docId = `${safeClassName}_${cleanDate}_${cleanSession}`;
+  return doc(db, COLLECTIONS.ATTENDANCE, docId);
+};
+
 export const updateAttendanceStudent = async (date, session, className, studentId, newStatus, proofBase64, updatedBy = null, reason = null) => {
   try {
     if (proofBase64) {
@@ -1383,14 +1391,11 @@ export const updateAttendanceStudent = async (date, session, className, studentI
       }
     }
 
-    const cleanDate = sanitizeDate(date) || date;
-    const cleanSession = (session === 'Chiều' || session === 'afternoon') ? 'Chiều' : 'Sáng';
-    const safeClassName = sanitizeText(className, 50).replace(/\//g, '-');
-    const docId = `${safeClassName}_${cleanDate}_${cleanSession}`;
-    const docRef = doc(db, COLLECTIONS.ATTENDANCE, docId);
+    const docRef = getAttendanceDocRef(date, session, className);
     
     const updates = {
       [`records.${studentId}`]: sanitizeText(newStatus, 50),
+      [`pendingRequests.${studentId}`]: deleteField(),
       updatedAt: serverTimestamp()
     };
     if (proofBase64) {
@@ -1411,11 +1416,121 @@ export const updateAttendanceStudent = async (date, session, className, studentI
   }
 };
 
+export const submitAttendancePendingRequest = async ({
+  date,
+  session,
+  className,
+  studentId,
+  requestType,
+  currentStatus,
+  currentReason = null,
+  requestedStatus = 'absent_p',
+  requestedReason,
+  proofImage,
+  requestedBy,
+  requestedById = '',
+  requestedByRole = ''
+}) => {
+  try {
+    if (!proofImage) {
+      return { success: false, error: 'Bắt buộc phải có ảnh minh chứng.' };
+    }
+    const imgCheck = validateImageBase64(proofImage);
+    if (!imgCheck.isValid) {
+      return { success: false, error: imgCheck.error };
+    }
+
+    const docRef = getAttendanceDocRef(date, session, className);
+    const pendingPayload = {
+      status: 'pending',
+      requestType: sanitizeText(requestType, 50),
+      currentStatus: sanitizeText(currentStatus, 50),
+      currentReason: currentReason ? sanitizeText(currentReason, 255) : null,
+      requestedStatus: sanitizeText(requestedStatus, 50),
+      requestedReason: sanitizeText(requestedReason || 'Việc riêng', 255),
+      proofImage,
+      requestedBy: sanitizeText(requestedBy || 'Giáo viên', 100),
+      requestedById: sanitizeText(requestedById, 100),
+      requestedByRole: sanitizeText(requestedByRole, 50),
+      requestedAt: Date.now()
+    };
+
+    await updateDoc(docRef, {
+      [`pendingRequests.${studentId}`]: pendingPayload,
+      updatedAt: serverTimestamp()
+    });
+    return { success: true, pendingRequest: pendingPayload };
+  } catch (error) {
+    console.error("Error submitting attendance pending request:", error);
+    return { success: false, error: error.message || error.toString() };
+  }
+};
+
+export const approveAttendancePendingRequest = async ({
+  date,
+  session,
+  className,
+  studentId,
+  approvedStatus = 'absent_p',
+  approvedReason = 'Việc riêng',
+  proofImage = null,
+  approvedBy = 'Admin'
+}) => {
+  try {
+    if (proofImage) {
+      const imgCheck = validateImageBase64(proofImage);
+      if (!imgCheck.isValid) {
+        return { success: false, error: imgCheck.error };
+      }
+    }
+
+    const docRef = getAttendanceDocRef(date, session, className);
+    const updates = {
+      [`records.${studentId}`]: sanitizeText(approvedStatus, 50),
+      [`reasons.${studentId}`]: sanitizeText(approvedReason, 255),
+      [`updatedBy.${studentId}`]: sanitizeText(approvedBy, 100),
+      [`pendingRequests.${studentId}`]: deleteField(),
+      updatedAt: serverTimestamp()
+    };
+    if (proofImage) {
+      updates[`proofs.${studentId}`] = proofImage;
+    }
+
+    await updateDoc(docRef, updates);
+    return { success: true };
+  } catch (error) {
+    console.error("Error approving attendance pending request:", error);
+    return { success: false, error: error.message || error.toString() };
+  }
+};
+
+export const rejectAttendancePendingRequest = async ({
+  date,
+  session,
+  className,
+  studentId,
+  rejectedBy = 'Admin',
+  rejectReason = 'Minh chứng chưa phù hợp'
+}) => {
+  try {
+    const docRef = getAttendanceDocRef(date, session, className);
+    await updateDoc(docRef, {
+      [`pendingRequests.${studentId}.status`]: 'rejected',
+      [`pendingRequests.${studentId}.reviewedBy`]: sanitizeText(rejectedBy, 100),
+      [`pendingRequests.${studentId}.reviewedAt`]: Date.now(),
+      [`pendingRequests.${studentId}.rejectReason`]: sanitizeText(rejectReason || 'Minh chứng chưa phù hợp', 255),
+      updatedAt: serverTimestamp()
+    });
+    return { success: true };
+  } catch (error) {
+    console.error("Error rejecting attendance pending request:", error);
+    return { success: false, error: error.message || error.toString() };
+  }
+};
+
 export const getAttendanceForDateClass = async (date, session, className) => {
   try {
-    const safeClassName = className.replace(/\//g, '-');
-    const docId = `${safeClassName}_${date}_${session}`;
-    const docRef = doc(db, COLLECTIONS.ATTENDANCE, docId);
+    const docRef = getAttendanceDocRef(date, session, className);
     const docSnap = await getDoc(docRef);
     if (docSnap.exists()) {
       return docSnap.data();
