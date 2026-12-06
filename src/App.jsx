@@ -30,6 +30,7 @@ import { Statistics } from './pages/Statistics';
 import { AccountSettings } from './pages/AccountSettings';
 import { ManageAccounts } from './pages/ManageAccounts';
 import { ManageUpdates } from './pages/ManageUpdates';
+import { ManageNotifications } from './pages/ManageNotifications';
 import { Notifications } from './pages/Notifications';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { App as CapacitorApp } from '@capacitor/app';
@@ -37,9 +38,12 @@ import { getSystemConfig } from './lib/firebase';
 import { APP_VERSION, isUpdateRequired } from './config';
 import { Button } from './components/ui/Button';
 import { ChristmasEffects } from './components/ui/ChristmasEffects';
+import { TetEffects } from './components/ui/TetEffects';
+import { AnnouncementModal } from './components/ui/AnnouncementModal';
 import { X } from 'lucide-react';
 import './App.css';
 import './styles/christmas-theme.css';
+import './styles/tet-theme.css';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { user, isMaintenanceMode } = useAuth();
@@ -203,28 +207,6 @@ function AppRoutes() {
   const { activeTheme } = useAuth();
 
   useEffect(() => {
-    const isChristmas = activeTheme === 'christmas';
-    const lastAppliedTheme = localStorage.getItem('qlhs_last_applied_theme');
-
-    document.body.classList.toggle('theme-christmas', isChristmas);
-
-    if (isChristmas) {
-      document.body.classList.add('dark');
-    } else {
-      if (lastAppliedTheme === 'christmas' || localStorage.getItem('darkMode') !== 'true') {
-        document.body.classList.remove('dark');
-        if (lastAppliedTheme === 'christmas') {
-          localStorage.setItem('darkMode', 'false');
-        }
-      } else {
-        document.body.classList.add('dark');
-      }
-    }
-
-    localStorage.setItem('qlhs_last_applied_theme', activeTheme);
-  }, [activeTheme]);
-
-  useEffect(() => {
     const listenerPromise = CapacitorApp.addListener('backButton', ({ canGoBack }) => {
       if (location.pathname === '/') {
         CapacitorApp.exitApp();
@@ -245,7 +227,9 @@ function AppRoutes() {
   return (
     <div className="app-shell">
       {activeTheme === 'christmas' && <ChristmasEffects />}
+      {activeTheme === 'tet' && <TetEffects />}
       <UpdateChecker />
+      <AnnouncementModal />
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<ProtectedRoute><MainLayout><Dashboard /></MainLayout></ProtectedRoute>} />
@@ -255,6 +239,7 @@ function AppRoutes() {
         <Route path="/settings" element={<ProtectedRoute><MainLayout><Settings /></MainLayout></ProtectedRoute>} />
         <Route path="/account-settings" element={<ProtectedRoute><MainLayout><AccountSettings /></MainLayout></ProtectedRoute>} />
         <Route path="/manage-accounts" element={<ProtectedRoute><MainLayout><ManageAccounts /></MainLayout></ProtectedRoute>} />
+        <Route path="/manage-notifications" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin']}><MainLayout><ManageNotifications /></MainLayout></ProtectedRoute>} />
         <Route path="/manage-updates" element={<ProtectedRoute><MainLayout><ManageUpdates /></MainLayout></ProtectedRoute>} />
         <Route path="/notifications" element={<ProtectedRoute><MainLayout><Notifications /></MainLayout></ProtectedRoute>} />
         <Route path="/classes" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin']}><MainLayout><ManageClasses /></MainLayout></ProtectedRoute>} />

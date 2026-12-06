@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { Card, CardBody } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { LogOut, User as UserIcon, Database, Moon, Users, BookOpen, Calendar, Save, RefreshCw, DownloadCloud, UploadCloud, Trash2, AlertTriangle, Wrench, Palette, Check } from 'lucide-react';
+import { LogOut, User as UserIcon, Database, Moon, Users, BookOpen, Calendar, Save, RefreshCw, DownloadCloud, UploadCloud, Trash2, AlertTriangle, Wrench, Palette, Check, Megaphone } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { fetchSystemSettings, updateSystemSettings, exportDatabase, importDatabase, deleteAllData, updateSystemConfig } from '../lib/firebase';
 import JSZip from 'jszip';
@@ -24,11 +24,18 @@ const SYSTEM_THEMES = [
     emoji: '🎄',
     description: 'Đêm tuyết phủ, ông già Noel cưỡi tuần lộc & tự động bật Chế độ tối',
     swatches: ['#0b1922', '#2d6a4f', '#d4af37']
+  },
+  {
+    id: 'tet',
+    name: 'Tết Nguyên Đán',
+    emoji: '🏮',
+    description: 'Đỏ son, vàng mai, lân nhảy múa, bao lì xì rơi & mai đào ngày Tết',
+    swatches: ['#a4161a', '#f59e0b', '#fbf6ec']
   }
 ];
 
 export function Settings() {
-  const { user, logout, isMaintenanceMode, activeTheme } = useAuth();
+  const { user, logout, isMaintenanceMode, activeTheme, isDarkMode, toggleDarkMode } = useAuth();
   const navigate = useNavigate();
   const isAdminUser = Boolean(user && (user.role?.includes('admin') || user.role?.includes('vip-admin')));
   const [savingTheme, setSavingTheme] = React.useState(false);
@@ -39,7 +46,6 @@ export function Settings() {
     semester2Weeks: 17
   });
   const [savingSettings, setSavingSettings] = React.useState(false);
-  const [isDarkMode, setIsDarkMode] = React.useState(false);
   const [showRestoreModal, setShowRestoreModal] = React.useState(false);
   const [showDeleteModal, setShowDeleteModal] = React.useState(false);
   const [backupData, setBackupData] = React.useState(null);
@@ -137,26 +143,6 @@ export function Settings() {
     fetchSystemSettings().then(data => setAcademicSettings(data));
   }, []);
 
-  React.useEffect(() => {
-    if (isChristmasTheme) {
-      setIsDarkMode(true);
-    } else {
-      setIsDarkMode(localStorage.getItem('darkMode') === 'true');
-    }
-  }, [isChristmasTheme]);
-
-  const toggleDarkMode = () => {
-    if (isChristmasTheme) return;
-    const newMode = !isDarkMode;
-    setIsDarkMode(newMode);
-    localStorage.setItem('darkMode', String(newMode));
-    if (newMode) {
-      document.body.classList.add('dark');
-    } else {
-      document.body.classList.remove('dark');
-    }
-  };
-
   const handleLogout = () => {
     logout();
     navigate('/login');
@@ -245,6 +231,14 @@ export function Settings() {
                   <div className="flex-row gap-3">
                     <Users size={20} className="text-primary" />
                     <span>Quản lý tài khoản</span>
+                  </div>
+                </CardBody>
+              </Card>
+              <Card className="settings-item" onClick={() => navigate('/manage-notifications')} style={{ cursor: 'pointer' }}>
+                <CardBody className="flex-between">
+                  <div className="flex-row gap-3">
+                    <Megaphone size={20} className="text-primary" />
+                    <span>Quản lý thông báo</span>
                   </div>
                 </CardBody>
               </Card>

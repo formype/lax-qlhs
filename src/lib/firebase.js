@@ -52,7 +52,8 @@ export const COLLECTIONS = {
   DAILY_LOGS: 'dailyLogs',
   SYSTEM_CONFIG: 'system_config',
   CLASS_SANITATION: 'classSanitation',
-  WEEKLY_EMULATION: 'weeklyEmulations'
+  WEEKLY_EMULATION: 'weeklyEmulations',
+  ANNOUNCEMENTS: 'app_announcements'
 };
 
 // --- CACHE SYSTEM (Để tiết kiệm Firebase Read) ---
@@ -2106,6 +2107,137 @@ export const updateSystemConfig = async (configData) => {
     return { success: true };
   } catch (error) {
     console.error("Error updating system config:", error);
+    return { success: false, error };
+  }
+};
+
+// --- QUẢN LÝ THÔNG BÁO HỆ THỐNG (MESSAGE BOX) ---
+
+export const isAnnouncementTargetedToUser = (announcement, user) => {
+  if (!announcement || !user?.id) return false;
+  const rawRoles = Array.isArray(user.role)
+    ? user.role
+    : (user.role ? [user.role] : []);
+  const userRoles = rawRoles.map((r) => String(r).toLowerCase().trim());
+
+  if (announcement.targetType === 'all') {
+    return true;
+  }
+
+  if (announcement.targetType === 'roles') {
+    const targetRoles = Array.isArray(announcement.targetRoles) ? announcement.targetRoles : [];
+    return targetRoles.some((targetRole) => {
+      const normalized = String(targetRole).toLowerCase().trim();
+      if (normalized === 'admin') {
+        return userRoles.includes('admin') || userRoles.includes('vip-admin');
+      }
+      return userRoles.includes(normalized);
+    });
+  }
+
+  if (announcement.targetType === 'users') {
+    const targetUserIds = Array.isArray(announcement.targetUserIds) ? announcement.targetUserIds : [];
+    return targetUserIds.some((id) => String(id) === String(user.id));
+  }
+
+  return false;
+};
+
+export const createAnnouncement = async ({
+  title,
+  content,
+  targetType = 'all',
+  targetRoles = [],
+  targetUserIds = [],
+  senderId = '',
+  senderName = 'Quản trị viên'
+}) => {
+  try {
+    const cleanTitle = sanitizeText(title || '').trim();
+    const cleanContent = String(content || '')
+      .replace(/[<>]/g, '')
+      .trim();
+
+    if (!cleanTitle || !cleanContent) {
+      return { success: false, error: 'Vui lòng nhập đầy đủ tiêu đề và nội dung thông báo.' };
+    }
+
+    const payload = {
+      title: cleanTitle,
+      content: cleanContent,
+      targetType,
+      targetRoles: targetType === 'roles' ? targetRoles : [],
+      targetUserIds: targetType === 'users' ? targetUserIds : [],
+      senderId,
+      senderName: sanitizeText(senderName || 'Quản trị viên'),
+      seenBy: [],
+      createdAt: Date.now()
+    };
+
+    const docRef = await addDoc(collection(db, COLLECTIONS.ANNOUNCEMENTS), payload);
+    const createdItem = { id: docRef.id, ...payload };
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('qlhs-announcement-created', { detail: createdItem }));
+    }
+    return { success: true, id: docRef.id, data: createdItem };
+  } catch (error) {
+    console.error("Error creating announcement:", error);
+    return { success: false, error: error?.message || 'Không thể gửi thông báo.' };
+  }
+};
+
+export const listenToAnnouncements = (callback) => {
+  const colRef = collection(db, COLLECTIONS.ANNOUNCEMENTS);
+  return onSnapshot(colRef, (snap) => {
+    const list = [];
+    snap.forEach((docSnap) => {
+      list.push({ id: docSnap.id, ...docSnap.data() });
+    });
+    list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    callback(list.slice(0, 50));
+  }, (error) => {
+    console.error("Error listening to announcements:", error);
+  });
+};
+
+export const fetchAnnouncementsOnce = async () => {
+  try {
+    const snap = await getDocs(collection(db, COLLECTIONS.ANNOUNCEMENTS));
+    const list = [];
+    snap.forEach((docSnap) => {
+      list.push({ id: docSnap.id, ...docSnap.data() });
+    });
+    list.sort((a, b) => (Number(b.createdAt) || 0) - (Number(a.createdAt) || 0));
+    return list.slice(0, 50);
+  } catch (error) {
+    console.error("Error fetching announcements:", error);
+    return [];
+  }
+};
+
+export const markAnnouncementAsSeen = async (announcementId, userId) => {
+  if (!announcementId || !userId) return { success: false };
+  try {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem(`qlhs_seen_ann_${announcementId}_${userId}`, '1');
+    }
+    const docRef = doc(db, COLLECTIONS.ANNOUNCEMENTS, announcementId);
+    await updateDoc(docRef, {
+      seenBy: arrayUnion(userId)
+    });
+    return { success: true };
+  } catch (error) {
+    console.error("Error marking announcement as seen:", error);
+    return { success: false, error };
+  }
+};
+
+export const deleteAnnouncement = async (announcementId) => {
+  try {
+    await deleteDoc(doc(db, COLLECTIONS.ANNOUNCEMENTS, announcementId));
+    return { success: true };
+  } catch (error) {
+    console.error("Error deleting announcement:", error);
     return { success: false, error };
   }
 };

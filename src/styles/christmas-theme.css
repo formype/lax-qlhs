@@ -161,7 +161,20 @@ body.theme-christmas .main-content {
   pointer-events: none;
   z-index: 44;
   will-change: transform;
-  animation: xmas-santa-fly 26s linear infinite;
+  animation: xmas-santa-fly 20s linear infinite;
+}
+
+.xmas-santa-bob {
+  animation: xmas-santa-wave 3.4s ease-in-out infinite alternate;
+}
+
+@keyframes xmas-santa-wave {
+  0% {
+    transform: translateY(-7px) rotate(-1.5deg);
+  }
+  100% {
+    transform: translateY(7px) rotate(1.5deg);
+  }
 }
 
 .xmas-santa-svg {
@@ -205,27 +218,17 @@ body.theme-christmas .main-content {
 
 @keyframes xmas-santa-fly {
   0% {
-    transform: translate3d(-340px, 12px, 0) rotate(-2deg);
+    transform: translate3d(-340px, 0, 0);
     opacity: 0;
   }
-  6% {
+  5% {
     opacity: 0.98;
   }
-  25% {
-    transform: translate3d(24vw, -8px, 0) rotate(1deg);
-  }
-  50% {
-    transform: translate3d(52vw, 7px, 0) rotate(-1.5deg);
-  }
-  75% {
-    transform: translate3d(78vw, -6px, 0) rotate(1.5deg);
-    opacity: 0.98;
-  }
-  94% {
+  95% {
     opacity: 0.98;
   }
   100% {
-    transform: translate3d(calc(100vw + 340px), 12px, 0) rotate(-1deg);
+    transform: translate3d(calc(100vw + 340px), 0, 0);
     opacity: 0;
   }
 }
@@ -670,7 +673,7 @@ body.theme-christmas .remember-checkbox {
    ========================================================================== */
 .theme-picker-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
   gap: 10px;
   margin-top: 12px;
 }

@@ -222,7 +222,8 @@ export function ChristmasEffects() {
 
       {/* Detailed Santa Claus riding 4-Reindeer Sleigh across snowy winter sky */}
       <div className="xmas-santa-track" aria-hidden="true">
-        <svg className="xmas-santa-svg" viewBox="0 0 380 124" fill="none">
+        <div className="xmas-santa-bob">
+          <svg className="xmas-santa-svg" viewBox="0 0 380 124" fill="none">
           <defs>
             <linearGradient id="stardustTrail" x1="0%" y1="50%" x2="100%" y2="50%">
               <stop offset="0%" stopColor="#fde047" stopOpacity="0" />
@@ -343,6 +344,7 @@ export function ChristmasEffects() {
             <ReindeerFigure x={268} y={32} scale={1.05} isLead />
           </g>
         </svg>
+        </div>
       </div>
 
       {/* Bottom-Left Decorated Glowing Christmas Tree & Gifts (desktop framing) */}

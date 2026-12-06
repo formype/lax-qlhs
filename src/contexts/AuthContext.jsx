@@ -25,6 +25,9 @@ export const AuthProvider = ({ children }) => {
     maintenanceMode: false,
     activeTheme: (typeof window !== 'undefined' && localStorage.getItem('qlhs_active_theme')) || 'default'
   }));
+  const [darkModePref, setDarkModePref] = useState(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('darkMode') === 'true' : false
+  );
   
   const isAppActiveRef = useRef(true);
   const currentRemoteSessionIdRef = useRef(null);
@@ -37,7 +40,12 @@ export const AuthProvider = ({ children }) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
         const resolvedTheme = data.activeTheme || 'default';
+        const prevTheme = localStorage.getItem('qlhs_active_theme');
         localStorage.setItem('qlhs_active_theme', resolvedTheme);
+        if (prevTheme && prevTheme !== resolvedTheme && resolvedTheme !== 'christmas') {
+          localStorage.setItem('darkMode', 'false');
+          setDarkModePref(false);
+        }
         setSystemConfig({
           latestVersion: data.latestVersion || '1.0.0',
           downloadLink: data.downloadLink || '',
@@ -175,6 +183,22 @@ export const AuthProvider = ({ children }) => {
 
   const isMaintenanceMode = Boolean(systemConfig.maintenanceMode);
   const activeTheme = systemConfig.activeTheme || 'default';
+  const isDarkMode = activeTheme === 'christmas' ? true : darkModePref;
+
+  useEffect(() => {
+    document.body.classList.toggle('theme-christmas', activeTheme === 'christmas');
+    document.body.classList.toggle('theme-tet', activeTheme === 'tet');
+    document.body.classList.toggle('dark', isDarkMode);
+  }, [activeTheme, isDarkMode]);
+
+  const toggleDarkMode = () => {
+    if (activeTheme === 'christmas') return;
+    setDarkModePref((prev) => {
+      const next = !prev;
+      localStorage.setItem('darkMode', String(next));
+      return next;
+    });
+  };
 
   return (
     <AuthContext.Provider value={{ 
@@ -185,7 +209,9 @@ export const AuthProvider = ({ children }) => {
       updateContextUser,
       systemConfig,
       isMaintenanceMode,
-      activeTheme
+      activeTheme,
+      isDarkMode,
+      toggleDarkMode
     }}>
       {!loading && children}
     </AuthContext.Provider>
