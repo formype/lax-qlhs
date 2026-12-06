@@ -18,6 +18,7 @@ import { Attendance } from './pages/Attendance';
 import { ExtraClassAttendance } from './pages/ExtraClassAttendance';
 import { ExtraClassTracking } from './pages/ExtraClassTracking';
 import { AttendanceSearch } from './pages/AttendanceSearch';
+import { LeaveApproval } from './pages/LeaveApproval';
 import { StudentList } from './pages/StudentList';
 import { BoardingAttendance } from './pages/BoardingAttendance';
 import { DailyLog } from './pages/DailyLog';
@@ -247,6 +248,7 @@ function AppRoutes() {
         <Route path="/daily-log" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi']}><MainLayout><DailyLog /></MainLayout></ProtectedRoute>} />
         <Route path="/daily-log-list" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi']}><MainLayout><DailyLogList /></MainLayout></ProtectedRoute>} />
         <Route path="/attendance-search" element={<ProtectedRoute><MainLayout><AttendanceSearch /></MainLayout></ProtectedRoute>} />
+        <Route path="/leave-approval" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin']}><MainLayout><LeaveApproval /></MainLayout></ProtectedRoute>} />
         <Route path="/boarding-attendance" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi']}><MainLayout><BoardingAttendance /></MainLayout></ProtectedRoute>} />
         <Route path="/student-list" element={<ProtectedRoute><MainLayout><StudentList /></MainLayout></ProtectedRoute>} />
         <Route path="/extra-class-student-list" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi', 'giaovien']}><MainLayout><ExtraClassStudentList /></MainLayout></ProtectedRoute>} />

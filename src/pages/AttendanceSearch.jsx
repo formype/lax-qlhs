@@ -736,7 +736,7 @@ export function AttendanceSearch() {
         : `duyệt phép (Không phép → Có phép - ${finalReason})`;
 
       await createNotification(
-        `Admin ${adminName} đã đồng ý ${actionDesc} cho học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className}`,
+        `Admin ${adminName} đã duyệt phép thành công (${actionDesc}) cho học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className}`,
         [],
         [selectedRecord.className],
         {

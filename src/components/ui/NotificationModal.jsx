@@ -113,7 +113,7 @@ export function NotificationModal({ isOpen, onClose, notification }) {
           : `duyệt phép (Không phép → Có phép - ${finalReason})`;
 
       await createNotification(
-        `Admin ${adminName} đã đồng ý ${actionDesc} cho học sinh ${data.studentName} lớp ${data.className}`,
+        `Admin ${adminName} đã duyệt phép thành công (${actionDesc}) cho học sinh ${data.studentName} lớp ${data.className}`,
         [],
         [data.className],
         {
@@ -369,7 +369,18 @@ export function NotificationModal({ isOpen, onClose, notification }) {
           </Card>
         </div>
 
-        <div className="modal-footer" style={{ gap: '8px' }}>
+        <div className="modal-footer" style={{ gap: '8px', flexWrap: 'wrap' }}>
+          {isAdminOrVip && isPendingApproval && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                onClose();
+                navigate('/leave-approval');
+              }}
+            >
+              Mở trang Duyệt phép
+            </Button>
+          )}
           {isAttendance && data.recordId && (
             <Button variant="primary" onClick={handleOpenInAttendance}>
               <ExternalLink size={15} className="mr-1" /> Mở trang Chuyên cần

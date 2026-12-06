@@ -17,7 +17,8 @@ import {
   UserCheck, 
   Users,
   Trophy,
-  Award
+  Award,
+  ClipboardCheck
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import './Features.css';
@@ -114,6 +115,16 @@ const FEATURE_SECTIONS = [
         border: 'rgba(16, 185, 129, 0.2)',
         shadow: 'rgba(16, 185, 129, 0.15)',
         path: '/attendance-search'
+      },
+      {
+        label: 'Duyệt phép',
+        icon: ClipboardCheck,
+        color: '#059669',
+        bg: 'rgba(5, 150, 105, 0.08)',
+        border: 'rgba(5, 150, 105, 0.2)',
+        shadow: 'rgba(5, 150, 105, 0.15)',
+        path: '/leave-approval',
+        roles: ['admin', 'vip-admin']
       },
       {
         label: 'Theo dõi bán trú',
