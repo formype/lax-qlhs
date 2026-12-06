@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
+import { MemoryRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { BottomNav } from './components/layout/BottomNav';
 import { Dashboard } from './pages/Dashboard';
 import { Features } from './pages/Features';
@@ -270,9 +270,18 @@ function AppRoutes() {
 }
 
 function App() {
+  useEffect(() => {
+    if (
+      typeof window !== 'undefined' &&
+      (window.location.pathname !== '/' || window.location.search || window.location.hash)
+    ) {
+      window.history.replaceState(null, '', '/');
+    }
+  }, []);
+
   return (
     <AuthProvider>
-      <Router>
+      <Router initialEntries={['/']}>
         <AppRoutes />
       </Router>
     </AuthProvider>
