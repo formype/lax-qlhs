@@ -412,7 +412,6 @@ export function BoardingAttendance() {
         if (!proofImage) {
           const msg = 'Từ chối duyệt phép: Tài khoản giáo viên và giám thị bắt buộc phải upload ảnh minh chứng (chụp ảnh hoặc tải ảnh lên) trước khi gửi duyệt phép.';
           setFormError(msg);
-          alert(msg);
           return;
         }
 
@@ -458,7 +457,6 @@ export function BoardingAttendance() {
               requestedByRole: roleLabel
             }
           );
-          alert('Đã ghi nhận minh chứng và gửi thông báo cho Admin / VIP-Admin! Trạng thái sẽ chuyển sang Có phép sau khi Admin / VIP-Admin xem xét và đồng ý.');
           await refreshBoardingData();
           handleCloseDetail();
         } else {
@@ -480,7 +478,6 @@ export function BoardingAttendance() {
       );
       setIsUpdating(false);
       if (result.success) {
-        alert('Duyệt phép & cập nhật chuyên cần thành công!');
         createNotification(
           `Admin ${updaterName} đã duyệt phép (Không phép → Có phép) cho học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className}. Lý do: ${updateReason}`,
           [],
@@ -511,7 +508,6 @@ export function BoardingAttendance() {
         if (!proofImage) {
           const msg = 'Từ chối chuyển trạng thái: Giám thị bắt buộc phải upload ảnh minh chứng (chụp ảnh hoặc tải ảnh lên) khi đề nghị chuyển sang lý do bệnh.';
           setFormError(msg);
-          alert(msg);
           return;
         }
 
@@ -559,7 +555,6 @@ export function BoardingAttendance() {
               requestedByRole: roleLabel
             }
           );
-          alert('Đã ghi nhận minh chứng và gửi thông báo cho Admin / VIP-Admin! Trạng thái sẽ được chuyển sau khi Admin / VIP-Admin xem xét và đồng ý.');
           await refreshBoardingData();
           handleCloseDetail();
         } else {
@@ -582,7 +577,6 @@ export function BoardingAttendance() {
         );
         setIsUpdating(false);
         if (result.success) {
-          alert('Cập nhật lý do nghỉ & minh chứng thành công!');
           createNotification(
             `Admin ${updaterName} đã cập nhật lý do vắng có phép cho học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className} thành: ${updateReason}`,
             [],
@@ -652,7 +646,6 @@ export function BoardingAttendance() {
           updatedBy: adminName
         }
       );
-      alert('Đã đồng ý duyệt và cập nhật trạng thái thành công!');
       await refreshBoardingData();
       handleCloseDetail();
     } else {
@@ -699,7 +692,6 @@ export function BoardingAttendance() {
           updatedBy: adminName
         }
       );
-      alert('Đã từ chối yêu cầu duyệt phép.');
       await refreshBoardingData();
       handleCloseDetail();
     } else {

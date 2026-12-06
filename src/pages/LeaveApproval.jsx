@@ -42,6 +42,7 @@ export function LeaveApproval() {
 
   const [approvedReasons, setApprovedReasons] = useState({});
   const [rejectReasons, setRejectReasons] = useState({});
+  const [rejectErrors, setRejectErrors] = useState({});
   const [processingId, setProcessingId] = useState(null);
 
   const isAdminOrVip = user?.role?.includes('admin') || user?.role?.includes('vip-admin');
@@ -197,7 +198,6 @@ export function LeaveApproval() {
 
       window.dispatchEvent(new CustomEvent('attendance-updated'));
       await loadRequests();
-      alert(`Đã duyệt phép thành công cho học sinh ${item.hoten} (${item.className}) và đã gửi thông báo cho giáo viên!`);
     } else {
       alert('Duyệt phép thất bại: ' + result.error);
     }
@@ -208,9 +208,13 @@ export function LeaveApproval() {
     if (!isAdminOrVip) return;
     const reasonText = (rejectReasons[item.id] || '').trim();
     if (!reasonText) {
-      alert('Vui lòng nhập lý do từ chối duyệt phép để thông báo cho giáo viên biết!');
+      setRejectErrors(prev => ({
+        ...prev,
+        [item.id]: 'Vui lòng nhập lý do từ chối duyệt phép để thông báo cho giáo viên biết.'
+      }));
       return;
     }
+    setRejectErrors(prev => ({ ...prev, [item.id]: '' }));
 
     setProcessingId(item.id);
     const adminName = user?.fullName || user?.username || 'Admin';
@@ -248,7 +252,6 @@ export function LeaveApproval() {
 
       window.dispatchEvent(new CustomEvent('attendance-updated'));
       await loadRequests();
-      alert(`Đã từ chối duyệt phép cho học sinh ${item.hoten} và gửi lý do thông báo cho giáo viên!`);
     } else {
       alert('Thao tác thất bại: ' + result.error);
     }
@@ -461,16 +464,29 @@ export function LeaveApproval() {
                           <Input
                             placeholder="Ví dụ: Ảnh minh chứng bị mờ, chưa có xác nhận..."
                             value={rejectReasons[item.id] || ''}
-                            onChange={(e) => setRejectReasons(prev => ({ ...prev, [item.id]: e.target.value }))}
+                            onChange={(e) => {
+                              setRejectReasons(prev => ({ ...prev, [item.id]: e.target.value }));
+                              if (rejectErrors[item.id]) {
+                                setRejectErrors(prev => ({ ...prev, [item.id]: '' }));
+                              }
+                            }}
                             disabled={isProcessing}
                             style={{ marginBottom: '6px' }}
                           />
+                          {rejectErrors[item.id] && (
+                            <div className="mb-2 p-2 rounded text-xs font-medium" style={{ backgroundColor: 'rgba(239,68,68,0.12)', color: '#dc2626' }}>
+                              {rejectErrors[item.id]}
+                            </div>
+                          )}
                           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                             {REJECT_SUGGESTIONS.map(sugg => (
                               <button
                                 key={sugg}
                                 type="button"
-                                onClick={() => setRejectReasons(prev => ({ ...prev, [item.id]: sugg }))}
+                                onClick={() => {
+                                  setRejectReasons(prev => ({ ...prev, [item.id]: sugg }));
+                                  setRejectErrors(prev => ({ ...prev, [item.id]: '' }));
+                                }}
                                 style={{
                                   fontSize: '0.72rem',
                                   padding: '3px 8px',

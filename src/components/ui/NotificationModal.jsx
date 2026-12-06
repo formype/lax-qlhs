@@ -134,7 +134,6 @@ export function NotificationModal({ isOpen, onClose, notification }) {
       setLivePending(null);
       setLiveResolvedState('approved_in_db');
       window.dispatchEvent(new CustomEvent('attendance-updated'));
-      alert('Đã đồng ý duyệt và cập nhật trạng thái thành công!');
     } else {
       alert('Phê duyệt thất bại: ' + result.error);
     }
@@ -182,7 +181,6 @@ export function NotificationModal({ isOpen, onClose, notification }) {
       setLivePending({ ...livePending, status: 'rejected', reviewedBy: adminName, rejectReason: finalRejectReason });
       setLiveResolvedState('rejected_in_db');
       window.dispatchEvent(new CustomEvent('attendance-updated'));
-      alert('Đã từ chối yêu cầu duyệt phép.');
     } else {
       alert('Thao tác thất bại: ' + result.error);
     }
