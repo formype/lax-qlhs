@@ -62,6 +62,7 @@ export function BoardingAttendance() {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [proofImage, setProofImage] = useState(null);
   const [updateReason, setUpdateReason] = useState('Việc riêng');
+  const [adminTargetStatus, setAdminTargetStatus] = useState('absent_p');
   const [formError, setFormError] = useState('');
   const [isUpdating, setIsUpdating] = useState(false);
   const { user } = useAuth();
@@ -334,6 +335,7 @@ export function BoardingAttendance() {
   const handleOpenDetail = (record) => {
     setSelectedRecord(record);
     setFormError('');
+    setAdminTargetStatus(record.status || 'absent_p');
     if (record.status === 'absent_kp') {
       setProofImage(record.pendingRequest?.proofImage || record.proofImage || '');
       setUpdateReason(record.pendingRequest?.requestedReason || 'Việc riêng');
@@ -565,20 +567,23 @@ export function BoardingAttendance() {
 
       if (isAdminOrVip) {
         setIsUpdating(true);
+        const targetStatus = adminTargetStatus === 'absent_kp' ? 'absent_kp' : 'absent_p';
         const result = await updateAttendanceStudent(
           selectedRecord.date,
           selectedRecord.session,
           selectedRecord.className,
           selectedRecord.studentId,
-          'absent_p',
-          proofImage || null,
+          targetStatus,
+          targetStatus === 'absent_p' ? (proofImage || null) : null,
           updaterName,
-          updateReason
+          targetStatus === 'absent_p' ? updateReason : null
         );
         setIsUpdating(false);
         if (result.success) {
           createNotification(
-            `Admin ${updaterName} đã cập nhật lý do vắng có phép cho học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className} thành: ${updateReason}`,
+            targetStatus === 'absent_kp'
+              ? `Admin ${updaterName} đã chuyển trạng thái chuyên cần của học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className} từ Vắng có phép sang Vắng không phép.`
+              : `Admin ${updaterName} đã cập nhật lý do vắng có phép cho học sinh ${selectedRecord.hoten} lớp ${selectedRecord.className} thành: ${updateReason}`,
             [],
             [selectedRecord.className],
             {
@@ -586,11 +591,11 @@ export function BoardingAttendance() {
               recordId: selectedRecord.id,
               studentName: selectedRecord.hoten,
               className: selectedRecord.className,
-              status: 'absent_p',
-              reason: updateReason,
+              status: targetStatus,
+              reason: targetStatus === 'absent_p' ? updateReason : null,
               date: selectedRecord.date,
               session: selectedRecord.session,
-              proofImage: proofImage || selectedRecord.proofImage,
+              proofImage: targetStatus === 'absent_p' ? (proofImage || selectedRecord.proofImage) : null,
               updatedBy: updaterName
             }
           );
@@ -1344,35 +1349,56 @@ export function BoardingAttendance() {
                     </p>
 
                     <div className="flex-row justify-center mb-3 items-center">
-                      <span className="text-sm mr-2 text-dark font-medium">Lý do nghỉ:</span>
+                      <span className="text-sm mr-2 text-dark font-medium">Trạng thái:</span>
                       <select
                         className="input-select text-sm p-1"
                         style={{ width: 'auto', display: 'inline-block' }}
-                        value={updateReason}
-                        onChange={(e) => setUpdateReason(e.target.value)}
+                        value={adminTargetStatus}
+                        onChange={(e) => setAdminTargetStatus(e.target.value)}
                       >
-                        {ABSENCE_REASONS.map(r => (
-                          <option key={r.value} value={r.value}>{r.label}</option>
-                        ))}
+                        <option value="absent_p">Vắng có phép (P)</option>
+                        <option value="absent_kp">Vắng không phép (KP)</option>
                       </select>
                     </div>
 
-                    <div className="flex-row gap-2 justify-center mb-2">
-                      <label className="btn btn-secondary btn-sm flex-center cursor-pointer" style={{ backgroundColor: 'white' }}>
-                        <Camera size={16} className="mr-1" /> Chụp ảnh minh chứng
-                        <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={handleImageUpload} />
-                      </label>
-                      <label className="btn btn-secondary btn-sm flex-center cursor-pointer" style={{ backgroundColor: 'white' }}>
-                        <Upload size={16} className="mr-1" /> Tải ảnh lên
-                        <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImageUpload} />
-                      </label>
-                    </div>
+                    {adminTargetStatus === 'absent_p' ? (
+                      <>
+                        <div className="flex-row justify-center mb-3 items-center">
+                          <span className="text-sm mr-2 text-dark font-medium">Lý do nghỉ:</span>
+                          <select
+                            className="input-select text-sm p-1"
+                            style={{ width: 'auto', display: 'inline-block' }}
+                            value={updateReason}
+                            onChange={(e) => setUpdateReason(e.target.value)}
+                          >
+                            {ABSENCE_REASONS.map(r => (
+                              <option key={r.value} value={r.value}>{r.label}</option>
+                            ))}
+                          </select>
+                        </div>
 
-                    {proofImage && proofImage !== selectedRecord.proofImage && (
-                      <div className="image-preview mt-3 text-center">
-                        <p className="text-xs text-muted mb-2">Minh chứng mới:</p>
-                        <ProofImagePreview url={proofImage} localPreview={null} labelText="Mở file minh chứng" />
-                      </div>
+                        <div className="flex-row gap-2 justify-center mb-2">
+                          <label className="btn btn-secondary btn-sm flex-center cursor-pointer" style={{ backgroundColor: 'white' }}>
+                            <Camera size={16} className="mr-1" /> Chụp ảnh minh chứng
+                            <input type="file" accept="image/*" capture="environment" style={{ display: 'none' }} onChange={handleImageUpload} />
+                          </label>
+                          <label className="btn btn-secondary btn-sm flex-center cursor-pointer" style={{ backgroundColor: 'white' }}>
+                            <Upload size={16} className="mr-1" /> Tải ảnh lên
+                            <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handleImageUpload} />
+                          </label>
+                        </div>
+
+                        {proofImage && proofImage !== selectedRecord.proofImage && (
+                          <div className="image-preview mt-3 text-center">
+                            <p className="text-xs text-muted mb-2">Minh chứng mới:</p>
+                            <ProofImagePreview url={proofImage} localPreview={null} labelText="Mở file minh chứng" />
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-xs text-center text-danger font-medium m-0">
+                        Học sinh sẽ được chuyển từ Vắng có phép sang Vắng không phép (xóa lý do & minh chứng phép).
+                      </p>
                     )}
                   </div>
                 )}
@@ -1411,8 +1437,12 @@ export function BoardingAttendance() {
               )}
 
               {canAdminEditP && (
-                <Button variant="primary" onClick={handleUpdateStatus} disabled={isUpdating}>
-                  {isUpdating ? 'Đang cập nhật...' : 'Cập nhật lý do & Lưu'}
+                <Button variant={adminTargetStatus === 'absent_kp' ? 'danger' : 'primary'} onClick={handleUpdateStatus} disabled={isUpdating}>
+                  {isUpdating
+                    ? 'Đang cập nhật...'
+                    : adminTargetStatus === 'absent_kp'
+                      ? 'Chuyển sang Không phép & Lưu'
+                      : 'Cập nhật lý do & Lưu'}
                 </Button>
               )}
             </div>

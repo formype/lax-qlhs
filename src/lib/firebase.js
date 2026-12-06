@@ -1398,14 +1398,19 @@ export const updateAttendanceStudent = async (date, session, className, studentI
       [`pendingRequests.${studentId}`]: deleteField(),
       updatedAt: serverTimestamp()
     };
-    if (proofBase64) {
-      updates[`proofs.${studentId}`] = proofBase64;
+    if (newStatus === 'absent_kp') {
+      updates[`reasons.${studentId}`] = deleteField();
+      updates[`proofs.${studentId}`] = deleteField();
+    } else {
+      if (proofBase64) {
+        updates[`proofs.${studentId}`] = proofBase64;
+      }
+      if (reason) {
+        updates[`reasons.${studentId}`] = sanitizeText(reason, 255);
+      }
     }
     if (updatedBy) {
       updates[`updatedBy.${studentId}`] = sanitizeText(updatedBy, 100);
-    }
-    if (reason) {
-      updates[`reasons.${studentId}`] = sanitizeText(reason, 255);
     }
     
     await updateDoc(docRef, updates);
