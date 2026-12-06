@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Home, LayoutGrid, PlusCircle, Search, Settings } from 'lucide-react';
+import { Home, LayoutGrid, Settings } from 'lucide-react';
 import './BottomNav.css';
 
 export function BottomNav() {
@@ -11,20 +11,23 @@ export function BottomNav() {
   ];
 
   return (
-    <div className="bottom-nav glass">
+    <nav className="bottom-nav glass" aria-label="Điều hướng chính">
       {navItems.map((item) => {
         const Icon = item.icon;
         return (
-          <NavLink 
-            key={item.path} 
-            to={item.path} 
+          <NavLink
+            key={item.path}
+            to={item.path}
+            end={item.path === '/'}
             className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
           >
-            <Icon size={22} className="nav-icon" />
+            <span className="nav-icon-wrap">
+              <Icon size={20} strokeWidth={2.1} className="nav-icon" />
+            </span>
             <span className="nav-label">{item.label}</span>
           </NavLink>
         );
       })}
-    </div>
+    </nav>
   );
 }
