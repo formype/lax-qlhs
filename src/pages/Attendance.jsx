@@ -6,14 +6,14 @@ import { Button } from '../components/ui/Button';
 import { fetchClasses, fetchStudents, saveAttendance, getAttendanceForDateClass, createNotification } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import { CheckCircle, XCircle, UserCheck } from 'lucide-react';
-import { ABSENCE_REASONS } from '../components/ui/ProofImagePreview';
 import { format } from 'date-fns';
 import './Attendance.css';
 
 const STATUS_OPTIONS = [
   { key: 'present', label: 'Có mặt', icon: CheckCircle, color: '#10b981' },
   { key: 'absent_kp', label: 'Vắng mặt', icon: XCircle, color: '#ef4444' },
-  { key: 'absent_p', label: 'Vắng mặt', icon: XCircle, color: '#ef4444' }
+  { key: 'absent_p', label: 'Vắng mặt', icon: XCircle, color: '#ef4444' },
+  { key: 'absent', label: 'Vắng mặt', icon: XCircle, color: '#ef4444' }
 ];
 
 export function Attendance() {
@@ -26,8 +26,6 @@ export function Attendance() {
   const dateInputRef = React.useRef(null);
   const [attendance, setAttendance] = useState({});
   const attendanceRef = React.useRef({});
-  const [reasons, setReasons] = useState({});
-  const reasonsRef = React.useRef({});
   const [loading, setLoading] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -46,8 +44,6 @@ export function Attendance() {
         setStudents([]);
         setAttendance({});
         attendanceRef.current = {};
-        setReasons({});
-        reasonsRef.current = {};
         return;
       }
 
@@ -61,22 +57,15 @@ export function Attendance() {
         setStudents(studentsData);
 
         const newAtt = {};
-        const newReasons = {};
         if (existingData && existingData.records) {
           studentsData.forEach(s => {
             newAtt[s.id] = existingData.records[s.id] || 'present';
-            if (existingData.reasons && existingData.reasons[s.id]) {
-              const r = existingData.reasons[s.id];
-              newReasons[s.id] = r === 'Bệnh' ? 'Bệnh có GXN' : r;
-            }
           });
         } else {
           studentsData.forEach(s => { newAtt[s.id] = 'present'; });
         }
         setAttendance(newAtt);
         attendanceRef.current = newAtt;
-        setReasons(newReasons);
-        reasonsRef.current = newReasons;
       } catch (err) {
         console.error("Failed to load class data", err);
       }
@@ -91,7 +80,7 @@ export function Attendance() {
       const current = prev[studentId] || 'present';
       let nextStatus = 'present';
       if (current === 'present') {
-        nextStatus = 'absent_kp'; // Mặc định là không phép
+        nextStatus = 'absent_kp';
       } else if (current.startsWith('absent')) {
         nextStatus = 'present';
       }
@@ -102,35 +91,11 @@ export function Attendance() {
     });
   };
 
-  const setAbsentReason = (studentId, isExcused) => {
-    setAttendance(prev => {
-      const newState = { ...prev, [studentId]: isExcused ? 'absent_p' : 'absent_kp' };
-      attendanceRef.current = newState;
-      return newState;
-    });
-    if (isExcused) {
-      setReasons(prev => {
-        const newState = { ...prev, [studentId]: prev[studentId] || 'Việc riêng' };
-        reasonsRef.current = newState;
-        return newState;
-      });
-    }
-  };
-
-  const updateDetailReason = (studentId, reason) => {
-    setReasons(prev => {
-      const newState = { ...prev, [studentId]: reason };
-      reasonsRef.current = newState;
-      return newState;
-    });
-  };
-
   const handleSave = async () => {
     if (!selectedClass || !date || students.length === 0) return;
     setSaving(true);
     const payload = attendanceRef.current;
-    const reasonsPayload = reasonsRef.current;
-    const result = await saveAttendance(date, session, selectedClass, payload, user?.fullName || user?.username || 'Hệ thống', reasonsPayload);
+    const result = await saveAttendance(date, session, selectedClass, payload, user?.fullName || user?.username || 'Hệ thống');
     setSaving(false);
     
     if (result.success) {
@@ -174,7 +139,7 @@ export function Attendance() {
 
   const summary = {
     present: Object.values(attendance).filter(v => v === 'present').length,
-    absent: Object.values(attendance).filter(v => v === 'absent').length,
+    absent: Object.values(attendance).filter(v => v && v.startsWith('absent')).length,
   };
 
   const formatDateToVN = (dateStr) => {
@@ -265,8 +230,6 @@ export function Attendance() {
                 const status = attendance[s.id] || 'present';
                 const info = getStatusInfo(status);
                 const StatusIcon = info.icon;
-                const isAbsent = status.startsWith('absent');
-                const isExcused = status === 'absent_p';
 
                 return (
                   <div
@@ -281,38 +244,6 @@ export function Attendance() {
                     </div>
                     
                     <div className="attendance-actions" onClick={e => e.stopPropagation()}>
-                      {isAbsent && (
-                        <div className="flex items-center gap-2 mr-3" onClick={e => e.stopPropagation()}>
-                          <div className="absent-reason-group flex items-center">
-                            <button 
-                              className={`reason-btn ${isExcused ? 'active-p' : ''}`}
-                              onClick={(e) => { e.stopPropagation(); setAbsentReason(s.id, true); }}
-                            >
-                              Phép
-                            </button>
-                            <button 
-                              className={`reason-btn ${!isExcused ? 'active-kp' : ''}`}
-                              onClick={(e) => { e.stopPropagation(); setAbsentReason(s.id, false); }}
-                            >
-                              K.Phép
-                            </button>
-                          </div>
-                          {isExcused && (
-                            <select 
-                              className="input-select text-xs p-1 h-auto min-h-0"
-                              style={{ width: 'auto', display: 'inline-block', borderRadius: '12px' }}
-                              value={reasons[s.id] || 'Việc riêng'}
-                              onChange={(e) => { e.stopPropagation(); updateDetailReason(s.id, e.target.value); }}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              {ABSENCE_REASONS.map(r => (
-                                <option key={r.value} value={r.value}>{r.label}</option>
-                              ))}
-                            </select>
-                          )}
-                        </div>
-                      )}
-                      
                       <button
                         className="attendance-status-btn"
                         style={{ backgroundColor: info.color + '18', color: info.color }}
