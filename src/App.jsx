@@ -53,7 +53,7 @@ import { Button } from './components/ui/Button';
 import { ChristmasEffects } from './components/ui/ChristmasEffects';
 import { TetEffects } from './components/ui/TetEffects';
 import { AnnouncementModal } from './components/ui/AnnouncementModal';
-import { RefreshCw, X } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
 import './App.css';
 import './styles/christmas-theme.css';
 import './styles/tet-theme.css';
@@ -319,18 +319,20 @@ const UpdateChecker = () => {
                 {otaState.error}
               </p>
               <div style={{ display: 'flex', gap: '8px' }}>
-                <Button
-                  variant="secondary"
-                  fullWidth
-                  onClick={() => {
-                    const targetId =
-                      latestConfigRef.current?.otaBuildId || latestConfigRef.current?.otaVersion || '';
-                    dismissedSessionOtaRef.current = targetId;
-                    setOtaState((prev) => ({ ...prev, active: false }));
-                  }}
-                >
-                  Để sau
-                </Button>
+                {user?.role?.includes('vip-admin') && (
+                  <Button
+                    variant="secondary"
+                    fullWidth
+                    onClick={() => {
+                      const targetId =
+                        latestConfigRef.current?.otaBuildId || latestConfigRef.current?.otaVersion || '';
+                      dismissedSessionOtaRef.current = targetId;
+                      setOtaState((prev) => ({ ...prev, active: false }));
+                    }}
+                  >
+                    Bỏ qua (VIP Admin)
+                  </Button>
+                )}
                 <Button
                   fullWidth
                   onClick={() => {
@@ -384,30 +386,11 @@ const UpdateChecker = () => {
   return (
     <div className="modal-overlay" style={{ zIndex: 9999 }}>
       <div className="modal-content" style={{ maxWidth: '400px', textAlign: 'center', padding: '32px', position: 'relative' }}>
-        <button 
-          onClick={() => setShowUpdate(false)}
-          style={{
-            position: 'absolute',
-            top: '12px',
-            right: '12px',
-            background: 'none',
-            border: 'none',
-            cursor: 'pointer',
-            color: 'var(--danger)',
-            padding: '4px',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: '50%',
-          }}
-        >
-          <X size={24} />
-        </button>
-        <h3 style={{ color: 'var(--danger)', marginBottom: '16px', fontSize: '1.25rem', fontWeight: 700 }}>Cần cài đặt bản APK mới!</h3>
-        <p className="text-muted mb-4">Phiên bản lõi ứng dụng trên máy đã cũ, vui lòng tải bản cài đặt mới nhất để tiếp tục sử dụng.</p>
+        <h3 style={{ color: 'var(--danger)', marginBottom: '16px', fontSize: '1.25rem', fontWeight: 700 }}>Đã có phiên bản mới!</h3>
+        <p className="text-muted mb-4">Phiên bản hiện tại của bạn đã cũ, vui lòng tải xuống và cài đặt bản cập nhật mới nhất để tiếp tục sử dụng ứng dụng.</p>
         <div className="flex-col gap-3">
           <a href={downloadLink} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
-            <Button fullWidth>Tải xuống bản cài đặt APK</Button>
+            <Button fullWidth>Tải xuống bản cập nhật</Button>
           </a>
           {user?.role?.includes('vip-admin') && (
             <Button variant="secondary" fullWidth onClick={() => setShowUpdate(false)}>
