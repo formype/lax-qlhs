@@ -16,6 +16,32 @@ if (!localSessionId) {
   localStorage.setItem('qlhs_session_id', localSessionId);
 }
 
+const getThemePrefsStorageKey = (userId) =>
+  userId ? `qlhs_theme_dark_prefs_${userId}` : 'qlhs_theme_dark_prefs_guest';
+
+const readStoredThemePrefs = (userId) => {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(getThemePrefsStorageKey(userId));
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+  } catch (e) {
+    console.warn('Error reading theme dark prefs:', e);
+  }
+  return {};
+};
+
+const writeStoredThemePrefs = (userId, prefs) => {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(getThemePrefsStorageKey(userId), JSON.stringify(prefs));
+  } catch (e) {
+    console.warn('Error writing theme dark prefs:', e);
+  }
+};
+
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -25,9 +51,16 @@ export const AuthProvider = ({ children }) => {
     maintenanceMode: false,
     activeTheme: (typeof window !== 'undefined' && localStorage.getItem('qlhs_active_theme')) || 'default'
   }));
-  const [darkModePref, setDarkModePref] = useState(() =>
-    typeof window !== 'undefined' ? localStorage.getItem('darkMode') === 'true' : false
-  );
+  const [themeDarkPrefs, setThemeDarkPrefs] = useState(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      const storedUserRaw = localStorage.getItem('qlhs_user');
+      const storedUser = storedUserRaw ? JSON.parse(storedUserRaw) : null;
+      return readStoredThemePrefs(storedUser?.id);
+    } catch {
+      return readStoredThemePrefs(null);
+    }
+  });
   
   const isAppActiveRef = useRef(true);
   const currentRemoteSessionIdRef = useRef(null);
@@ -40,12 +73,7 @@ export const AuthProvider = ({ children }) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
         const resolvedTheme = data.activeTheme || 'default';
-        const prevTheme = localStorage.getItem('qlhs_active_theme');
         localStorage.setItem('qlhs_active_theme', resolvedTheme);
-        if (prevTheme && prevTheme !== resolvedTheme && resolvedTheme !== 'christmas') {
-          localStorage.setItem('darkMode', 'false');
-          setDarkModePref(false);
-        }
         setSystemConfig({
           latestVersion: data.latestVersion || '1.0.0',
           downloadLink: data.downloadLink || '',
@@ -120,8 +148,11 @@ export const AuthProvider = ({ children }) => {
             unsubscribeRef.current();
             unsubscribeRef.current = null;
         }
+        setThemeDarkPrefs(readStoredThemePrefs(null));
         return;
      }
+
+     setThemeDarkPrefs(readStoredThemePrefs(user.id));
      
      if (isAppActiveRef.current) {
          claimSession(user.id);
@@ -134,6 +165,14 @@ export const AuthProvider = ({ children }) => {
         if (docSnap.exists()) {
            const data = docSnap.data();
            currentRemoteSessionIdRef.current = data.currentActiveSession;
+
+           if (data.themeDarkPrefs && typeof data.themeDarkPrefs === 'object') {
+             setThemeDarkPrefs((prev) => {
+               const merged = { ...prev, ...data.themeDarkPrefs };
+               writeStoredThemePrefs(user.id, merged);
+               return merged;
+             });
+           }
            
            if (data.credentialsUpdatedAt && data.credentialsUpdatedAt > localCredentialsUpdatedAt) {
                alert("Mật khẩu hoặc Thông tin cá nhân của bạn đã thay đổi! Vui lòng đăng nhập lại.");
@@ -183,21 +222,31 @@ export const AuthProvider = ({ children }) => {
 
   const isMaintenanceMode = Boolean(systemConfig.maintenanceMode);
   const activeTheme = systemConfig.activeTheme || 'default';
-  const isDarkMode = activeTheme === 'christmas' ? true : darkModePref;
+  const isDarkMode = Boolean(themeDarkPrefs[activeTheme]);
 
   useEffect(() => {
     document.body.classList.toggle('theme-christmas', activeTheme === 'christmas');
     document.body.classList.toggle('theme-tet', activeTheme === 'tet');
     document.body.classList.toggle('dark', isDarkMode);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('darkMode', String(isDarkMode));
+    }
   }, [activeTheme, isDarkMode]);
 
   const toggleDarkMode = () => {
-    if (activeTheme === 'christmas') return;
-    setDarkModePref((prev) => {
-      const next = !prev;
-      localStorage.setItem('darkMode', String(next));
-      return next;
+    const next = !isDarkMode;
+    setThemeDarkPrefs((prev) => {
+      const updated = { ...prev, [activeTheme]: next };
+      writeStoredThemePrefs(user?.id, updated);
+      return updated;
     });
+    if (user?.id) {
+      updateDoc(doc(db, 'users', user.id), {
+        [`themeDarkPrefs.${activeTheme}`]: next
+      }).catch((err) => {
+        console.warn('Không thể đồng bộ tùy chọn giao diện sáng/tối lên tài khoản:', err);
+      });
+    }
   };
 
   return (

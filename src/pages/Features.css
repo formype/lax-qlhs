@@ -61,16 +61,34 @@
   transform: scale(0.95);
 }
 
-/* Icon wrapper — rounded square like the screenshot */
+/* Icon wrapper — 3D tinted glass squircle */
 .feature-icon-wrapper {
-  width: 56px;
-  height: 56px;
-  border-radius: 16px;
+  width: 58px;
+  height: 58px;
+  border-radius: 17px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid transparent;
+  background: linear-gradient(155deg, var(--feat-tint, rgba(99, 102, 241, 0.14)) 0%, #ffffff 74%);
+  border: 1px solid var(--feat-rim, rgba(99, 102, 241, 0.24));
+  box-shadow:
+    0 10px 20px -6px var(--feat-glow, rgba(15, 23, 42, 0.14)),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95);
   transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+body.dark .feature-icon-wrapper {
+  background: linear-gradient(155deg, var(--feat-tint, rgba(99, 102, 241, 0.24)) 0%, rgba(15, 32, 38, 0.92) 84%);
+  border-color: var(--feat-rim, rgba(255, 255, 255, 0.16));
+  box-shadow:
+    0 10px 20px -6px rgba(0, 0, 0, 0.48),
+    inset 0 1px 1px rgba(255, 255, 255, 0.14);
+}
+
+@media (hover: hover) {
+  .feature-card:hover .feature-icon-wrapper {
+    transform: translateY(-2px) scale(1.04);
+  }
 }
 
 .feature-card:active .feature-icon-wrapper {
@@ -80,10 +98,55 @@
 
 /* Label */
 .feature-card-label {
-  font-size: 0.75rem;
-  font-weight: 500;
+  font-size: 0.77rem;
+  font-weight: 600;
   color: var(--text-primary);
   text-align: center;
-  line-height: 1.3;
+  line-height: 1.28;
   word-break: keep-all;
+}
+
+@media (max-width: 640px) {
+  .features-content {
+    padding: 12px 12px 92px;
+    gap: 12px;
+  }
+
+  .feature-section {
+    padding: 12px 10px 14px;
+  }
+
+  .feature-section-header {
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+  }
+
+  .feature-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px 6px;
+  }
+
+  .feature-card {
+    padding: 8px 2px;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .feature-icon-wrapper {
+    width: 52px;
+    height: 52px;
+    border-radius: 15px;
+  }
+
+  .feature-icon-wrapper svg {
+    width: 35px;
+    height: 35px;
+  }
+
+  .feature-card-label {
+    font-size: 0.72rem;
+    line-height: 1.25;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
 }

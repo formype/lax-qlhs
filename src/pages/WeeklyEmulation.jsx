@@ -1000,60 +1000,108 @@ export function WeeklyEmulation() {
           !isUnlistedConfirmed ? (
             <div className="unlisted-violations-box">
               <div className="unlisted-violations-title">
-                <ShieldAlert size={18} />
+                <ShieldAlert size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
                 <span>Phát hiện {unlistedViolations.length} vi phạm phát sinh chưa có mức trừ điểm cố định:</span>
               </div>
-              <p className="text-xs text-muted" style={{ margin: 0 }}>
+              <p className="text-xs text-muted" style={{ margin: 0, lineHeight: 1.45 }}>
                 Hệ thống đã nhận diện các vi phạm dưới đây không nằm trong 16 quy định trừ điểm mặc định (hoặc lỗi "Khác"). Vui lòng kiểm tra, nhập số điểm trừ tương ứng và bấm Xác nhận:
               </p>
 
-              <table className="unlisted-table">
-                <thead>
-                  <tr>
-                    <th style={{ width: '80px' }}>Lớp</th>
-                    <th>Học sinh</th>
-                    <th>Ngày vi phạm</th>
-                    <th>Lỗi vi phạm & Nội dung</th>
-                    <th style={{ width: '130px', textAlign: 'center' }}>Số điểm trừ</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {unlistedViolations.map(v => {
-                    const currentPenalty = customPenalties[v.id] !== undefined ? customPenalties[v.id] : (v.diemtru || 1);
-                    return (
-                      <tr key={v.id}>
-                        <td><strong>{v.tenlop}</strong></td>
-                        <td>{v.hoten} {v.mahs ? `(${v.mahs})` : ''}</td>
-                        <td>{v.ngayvipham ? format(parseISO(v.ngayvipham), 'dd/MM/yyyy') : '-'}</td>
-                        <td>
-                          <strong className="text-danger">{v.loaivipham || 'Khác'}</strong>
-                          {v.noidung && <span className="text-muted"> — {v.noidung}</span>}
-                        </td>
-                        <td style={{ textAlign: 'center' }}>
-                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                            <input 
-                              type="number"
-                              min="0"
-                              max="20"
-                              step="0.5"
-                              className="sanitation-note-input"
-                              style={{ width: '65px', textAlign: 'center', padding: '4px 6px' }}
-                              value={currentPenalty}
-                              onChange={e => handleCustomPenaltyChange(v.id, e.target.value)}
-                            />
-                            <span className="text-xs font-semibold text-danger">điểm</span>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+              {/* Bảng desktop / tablet */}
+              <div className="unlisted-table-wrapper">
+                <table className="unlisted-table">
+                  <thead>
+                    <tr>
+                      <th style={{ width: '80px' }}>Lớp</th>
+                      <th>Học sinh</th>
+                      <th>Ngày vi phạm</th>
+                      <th>Lỗi vi phạm & Nội dung</th>
+                      <th style={{ width: '130px', textAlign: 'center' }}>Số điểm trừ</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {unlistedViolations.map(v => {
+                      const currentPenalty = customPenalties[v.id] !== undefined ? customPenalties[v.id] : (v.diemtru || 1);
+                      return (
+                        <tr key={v.id}>
+                          <td><strong>{v.tenlop}</strong></td>
+                          <td>{v.hoten} {v.mahs ? `(${v.mahs})` : ''}</td>
+                          <td>{v.ngayvipham ? format(parseISO(v.ngayvipham), 'dd/MM/yyyy') : '-'}</td>
+                          <td>
+                            <strong className="text-danger">{v.loaivipham || 'Khác'}</strong>
+                            {v.noidung && <span className="text-muted"> — {v.noidung}</span>}
+                          </td>
+                          <td style={{ textAlign: 'center' }}>
+                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <input 
+                                type="number"
+                                min="0"
+                                max="20"
+                                step="0.5"
+                                className="sanitation-note-input"
+                                style={{ width: '65px', textAlign: 'center', padding: '4px 6px' }}
+                                value={currentPenalty}
+                                onChange={e => handleCustomPenaltyChange(v.id, e.target.value)}
+                              />
+                              <span className="text-xs font-semibold text-danger">điểm</span>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '12px' }}>
+              {/* Thẻ gọn cho màn hình điện thoại */}
+              <div className="unlisted-mobile-list">
+                {unlistedViolations.map(v => {
+                  const currentPenalty = customPenalties[v.id] !== undefined ? customPenalties[v.id] : (v.diemtru || 1);
+                  return (
+                    <div key={`m_${v.id}`} className="unlisted-mobile-card">
+                      <div className="unlisted-mobile-top">
+                        <div className="unlisted-mobile-student">
+                          <span className="unlisted-mobile-class">{v.tenlop}</span>
+                          <span className="unlisted-mobile-name">
+                            {v.hoten} {v.mahs ? <span className="text-muted">({v.mahs})</span> : ''}
+                          </span>
+                        </div>
+                        <span className="unlisted-mobile-date">
+                          {v.ngayvipham ? format(parseISO(v.ngayvipham), 'dd/MM/yyyy') : '-'}
+                        </span>
+                      </div>
+
+                      <div className="unlisted-mobile-reason">
+                        <strong className="text-danger">{v.loaivipham || 'Khác'}</strong>
+                        {v.noidung && <span className="text-muted"> — {v.noidung}</span>}
+                      </div>
+
+                      <div className="unlisted-mobile-penalty">
+                        <span className="unlisted-mobile-penalty-label">Số điểm trừ:</span>
+                        <div className="unlisted-mobile-penalty-input">
+                          <input
+                            type="number"
+                            min="0"
+                            max="20"
+                            step="0.5"
+                            className="sanitation-note-input"
+                            style={{ width: '72px', textAlign: 'center', padding: '5px 8px' }}
+                            value={currentPenalty}
+                            onChange={e => handleCustomPenaltyChange(v.id, e.target.value)}
+                          />
+                          <span className="text-xs font-semibold text-danger">điểm</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="unlisted-confirm-row">
                 <Button 
                   variant="primary" 
                   size="sm"
+                  className="unlisted-confirm-btn"
                   onClick={() => {
                     setIsUnlistedConfirmed(true);
                     showToast("Đã xác nhận mức điểm trừ cho các vi phạm phát sinh!");

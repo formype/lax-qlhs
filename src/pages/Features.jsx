@@ -1,25 +1,32 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
-import { 
-  School, 
-  UserRoundPlus, 
-  CalendarCheck, 
-  FileWarning, 
-  UsersRound, 
-  ClipboardList, 
-  CheckSquare, 
-  BarChart2, 
-  Coffee, 
-  BookOpen, 
-  GraduationCap, 
-  Sparkles, 
-  UserCheck, 
-  Users,
-  Trophy,
-  Award,
-  ClipboardCheck
-} from 'lucide-react';
+import {
+  SchoolBuildingIcon,
+  StudentAddIcon,
+  TeacherCapIcon,
+  ViolationWarnIcon,
+  AttendanceCheckIcon,
+  DailyLogBookIcon,
+  StudentGroupIcon,
+  TeacherBadgeIcon,
+  AttendanceCalIcon,
+  LeaveApproveIcon,
+  BoardingMealIcon,
+  ViolationListIcon,
+  DailyLogArchiveIcon,
+  StatisticsChartIcon,
+  LinkedSubjectBooksIcon,
+  ExtraClassSparkleIcon,
+  ExtraStudentBadgeIcon,
+  ExtraAttendanceListIcon,
+  ExtraStudentGroupIcon,
+  ExtraTrackingClockIcon,
+  ExtraScheduleGridIcon,
+  SanitationCleanIcon,
+  EmulationTrophyIcon,
+  EmulationMedalIcon
+} from '../components/icons/FeatureIcons';
 import { useAuth } from '../contexts/AuthContext';
 import './Features.css';
 
@@ -30,56 +37,50 @@ const FEATURE_SECTIONS = [
     items: [
       {
         label: 'Nhập thông tin lớp',
-        icon: School,
-        color: '#0ea5e9',
-        bg: 'rgba(14, 165, 233, 0.08)',
-        border: 'rgba(14, 165, 233, 0.2)',
-        shadow: 'rgba(14, 165, 233, 0.15)',
+        icon: SchoolBuildingIcon,
+        bg: 'rgba(14, 165, 233, 0.16)',
+        border: 'rgba(14, 165, 233, 0.28)',
+        shadow: 'rgba(14, 165, 233, 0.24)',
         path: '/classes'
       },
       {
         label: 'Nhập thông tin học sinh',
-        icon: UserRoundPlus,
-        color: '#8b5cf6',
-        bg: 'rgba(139, 92, 246, 0.08)',
-        border: 'rgba(139, 92, 246, 0.2)',
-        shadow: 'rgba(139, 92, 246, 0.15)',
+        icon: StudentAddIcon,
+        bg: 'rgba(139, 92, 246, 0.16)',
+        border: 'rgba(139, 92, 246, 0.28)',
+        shadow: 'rgba(139, 92, 246, 0.24)',
         path: '/students'
       },
       {
         label: 'Nhập thông tin giáo viên',
-        icon: GraduationCap,
-        color: '#ec4899',
-        bg: 'rgba(236, 72, 153, 0.08)',
-        border: 'rgba(236, 72, 153, 0.2)',
-        shadow: 'rgba(236, 72, 153, 0.15)',
+        icon: TeacherCapIcon,
+        bg: 'rgba(236, 72, 153, 0.16)',
+        border: 'rgba(236, 72, 153, 0.28)',
+        shadow: 'rgba(236, 72, 153, 0.24)',
         path: '/teachers'
       },
       {
         label: 'Nhập thông tin vi phạm',
-        icon: FileWarning,
-        color: '#f59e0b',
-        bg: 'rgba(245, 158, 11, 0.08)',
-        border: 'rgba(245, 158, 11, 0.2)',
-        shadow: 'rgba(245, 158, 11, 0.15)',
+        icon: ViolationWarnIcon,
+        bg: 'rgba(245, 158, 11, 0.16)',
+        border: 'rgba(245, 158, 11, 0.28)',
+        shadow: 'rgba(245, 158, 11, 0.24)',
         path: '/add'
       },
       {
         label: 'Điểm danh',
-        icon: CheckSquare,
-        color: '#10b981',
-        bg: 'rgba(16, 185, 129, 0.08)',
-        border: 'rgba(16, 185, 129, 0.2)',
-        shadow: 'rgba(16, 185, 129, 0.15)',
+        icon: AttendanceCheckIcon,
+        bg: 'rgba(16, 185, 129, 0.16)',
+        border: 'rgba(16, 185, 129, 0.28)',
+        shadow: 'rgba(16, 185, 129, 0.24)',
         path: '/attendance'
       },
       {
         label: 'Ghi nhận trong ngày',
-        icon: BookOpen,
-        color: '#f43f5e',
-        bg: 'rgba(244, 63, 94, 0.08)',
-        border: 'rgba(244, 63, 94, 0.2)',
-        shadow: 'rgba(244, 63, 94, 0.15)',
+        icon: DailyLogBookIcon,
+        bg: 'rgba(244, 63, 94, 0.16)',
+        border: 'rgba(244, 63, 94, 0.28)',
+        shadow: 'rgba(244, 63, 94, 0.24)',
         path: '/daily-log',
         roles: ['admin', 'vip-admin', 'giamthi']
       },
@@ -91,79 +92,104 @@ const FEATURE_SECTIONS = [
     items: [
       {
         label: 'Danh sách học sinh',
-        icon: UsersRound,
-        color: '#6366f1',
-        bg: 'rgba(99, 102, 241, 0.08)',
-        border: 'rgba(99, 102, 241, 0.2)',
-        shadow: 'rgba(99, 102, 241, 0.15)',
+        icon: StudentGroupIcon,
+        bg: 'rgba(99, 102, 241, 0.16)',
+        border: 'rgba(99, 102, 241, 0.28)',
+        shadow: 'rgba(99, 102, 241, 0.24)',
         path: '/student-list'
       },
       {
         label: 'Danh sách giáo viên',
-        icon: GraduationCap,
-        color: '#f43f5e',
-        bg: 'rgba(244, 63, 94, 0.08)',
-        border: 'rgba(244, 63, 94, 0.2)',
-        shadow: 'rgba(244, 63, 94, 0.15)',
+        icon: TeacherBadgeIcon,
+        bg: 'rgba(244, 63, 94, 0.16)',
+        border: 'rgba(244, 63, 94, 0.28)',
+        shadow: 'rgba(244, 63, 94, 0.24)',
         path: '/teacher-list'
       },
       {
         label: 'Chuyên cần',
-        icon: CalendarCheck,
-        color: '#10b981',
-        bg: 'rgba(16, 185, 129, 0.08)',
-        border: 'rgba(16, 185, 129, 0.2)',
-        shadow: 'rgba(16, 185, 129, 0.15)',
+        icon: AttendanceCalIcon,
+        bg: 'rgba(16, 185, 129, 0.16)',
+        border: 'rgba(16, 185, 129, 0.28)',
+        shadow: 'rgba(16, 185, 129, 0.24)',
         path: '/attendance-search'
       },
       {
         label: 'Duyệt phép',
-        icon: ClipboardCheck,
-        color: '#059669',
-        bg: 'rgba(5, 150, 105, 0.08)',
-        border: 'rgba(5, 150, 105, 0.2)',
-        shadow: 'rgba(5, 150, 105, 0.15)',
+        icon: LeaveApproveIcon,
+        bg: 'rgba(5, 150, 105, 0.16)',
+        border: 'rgba(5, 150, 105, 0.28)',
+        shadow: 'rgba(5, 150, 105, 0.24)',
         path: '/leave-approval',
         roles: ['admin', 'vip-admin']
       },
       {
         label: 'Theo dõi bán trú',
-        icon: Coffee,
-        color: '#8b5cf6',
-        bg: 'rgba(139, 92, 246, 0.08)',
-        border: 'rgba(139, 92, 246, 0.2)',
-        shadow: 'rgba(139, 92, 246, 0.15)',
+        icon: BoardingMealIcon,
+        bg: 'rgba(139, 92, 246, 0.16)',
+        border: 'rgba(139, 92, 246, 0.28)',
+        shadow: 'rgba(139, 92, 246, 0.24)',
         path: '/boarding-attendance',
         roles: ['admin', 'vip-admin', 'giamthi']
       },
       {
         label: 'Danh sách vi phạm',
-        icon: ClipboardList,
-        color: '#ef4444',
-        bg: 'rgba(239, 68, 68, 0.08)',
-        border: 'rgba(239, 68, 68, 0.2)',
-        shadow: 'rgba(239, 68, 68, 0.15)',
+        icon: ViolationListIcon,
+        bg: 'rgba(239, 68, 68, 0.16)',
+        border: 'rgba(239, 68, 68, 0.28)',
+        shadow: 'rgba(239, 68, 68, 0.24)',
         path: '/search'
       },
       {
         label: 'Danh sách ghi nhận',
-        icon: BookOpen,
-        color: '#f43f5e',
-        bg: 'rgba(244, 63, 94, 0.08)',
-        border: 'rgba(244, 63, 94, 0.2)',
-        shadow: 'rgba(244, 63, 94, 0.15)',
+        icon: DailyLogArchiveIcon,
+        bg: 'rgba(244, 63, 94, 0.16)',
+        border: 'rgba(244, 63, 94, 0.28)',
+        shadow: 'rgba(244, 63, 94, 0.24)',
         path: '/daily-log-list',
         roles: ['admin', 'vip-admin', 'giamthi']
       },
       {
         label: 'Thống kê',
-        icon: BarChart2,
-        color: '#f97316',
-        bg: 'rgba(249, 115, 22, 0.08)',
-        border: 'rgba(249, 115, 22, 0.2)',
-        shadow: 'rgba(249, 115, 22, 0.15)',
+        icon: StatisticsChartIcon,
+        bg: 'rgba(249, 115, 22, 0.16)',
+        border: 'rgba(249, 115, 22, 0.28)',
+        shadow: 'rgba(249, 115, 22, 0.24)',
         path: '/statistics'
       },
+    ]
+  },
+  {
+    title: 'Chương trình liên kết',
+    icon: '📚',
+    items: [
+      {
+        label: 'Thông tin lớp liên kết',
+        icon: LinkedSubjectBooksIcon,
+        bg: 'rgba(99, 102, 241, 0.16)',
+        border: 'rgba(99, 102, 241, 0.28)',
+        shadow: 'rgba(99, 102, 241, 0.24)',
+        path: '/linked-subjects',
+        roles: ['admin', 'vip-admin']
+      },
+      {
+        label: 'Nhập thông tin học sinh lớp liên kết',
+        icon: ExtraStudentBadgeIcon,
+        bg: 'rgba(16, 185, 129, 0.16)',
+        border: 'rgba(16, 185, 129, 0.28)',
+        shadow: 'rgba(16, 185, 129, 0.24)',
+        path: '/linked-class-students',
+        roles: ['admin', 'vip-admin']
+      },
+      {
+        label: 'Danh sách học sinh các lớp liên kết',
+        icon: ExtraStudentGroupIcon,
+        bg: 'rgba(245, 158, 11, 0.16)',
+        border: 'rgba(245, 158, 11, 0.28)',
+        shadow: 'rgba(245, 158, 11, 0.24)',
+        path: '/linked-class-student-list',
+        roles: ['admin', 'vip-admin', 'giamthi', 'giaovien']
+      }
     ]
   },
   {
@@ -172,53 +198,57 @@ const FEATURE_SECTIONS = [
     items: [
       {
         label: 'Nhập thông tin lớp ngoại khóa',
-        icon: Sparkles,
-        color: '#8b5cf6',
-        bg: 'rgba(139, 92, 246, 0.08)',
-        border: 'rgba(139, 92, 246, 0.2)',
-        shadow: 'rgba(139, 92, 246, 0.15)',
+        icon: ExtraClassSparkleIcon,
+        bg: 'rgba(139, 92, 246, 0.16)',
+        border: 'rgba(139, 92, 246, 0.28)',
+        shadow: 'rgba(139, 92, 246, 0.24)',
         path: '/extra-classes',
         roles: ['admin', 'vip-admin']
       },
       {
         label: 'Nhập thông tin học sinh ngoại khóa',
-        icon: UserCheck,
-        color: '#10b981',
-        bg: 'rgba(16, 185, 129, 0.08)',
-        border: 'rgba(16, 185, 129, 0.2)',
-        shadow: 'rgba(16, 185, 129, 0.15)',
+        icon: ExtraStudentBadgeIcon,
+        bg: 'rgba(16, 185, 129, 0.16)',
+        border: 'rgba(16, 185, 129, 0.28)',
+        shadow: 'rgba(16, 185, 129, 0.24)',
         path: '/extra-class-students',
         roles: ['admin', 'vip-admin']
       },
       {
         label: 'Điểm danh ngoại khóa',
-        icon: CheckSquare,
-        color: '#0ea5e9',
-        bg: 'rgba(14, 165, 233, 0.08)',
-        border: 'rgba(14, 165, 233, 0.2)',
-        shadow: 'rgba(14, 165, 233, 0.15)',
+        icon: ExtraAttendanceListIcon,
+        bg: 'rgba(14, 165, 233, 0.16)',
+        border: 'rgba(14, 165, 233, 0.28)',
+        shadow: 'rgba(14, 165, 233, 0.24)',
         path: '/extra-class-attendance',
         roles: ['admin', 'vip-admin', 'giamthi']
       },
       {
         label: 'Danh sách học sinh ngoại khóa',
-        icon: Users,
-        color: '#f59e0b',
-        bg: 'rgba(245, 158, 11, 0.08)',
-        border: 'rgba(245, 158, 11, 0.2)',
-        shadow: 'rgba(245, 158, 11, 0.15)',
+        icon: ExtraStudentGroupIcon,
+        bg: 'rgba(245, 158, 11, 0.16)',
+        border: 'rgba(245, 158, 11, 0.28)',
+        shadow: 'rgba(245, 158, 11, 0.24)',
         path: '/extra-class-student-list',
         roles: ['admin', 'vip-admin', 'giamthi', 'giaovien']
       },
       {
         label: 'Theo dõi ngoại khóa',
-        icon: CalendarCheck,
-        color: '#ec4899',
-        bg: 'rgba(236, 72, 153, 0.08)',
-        border: 'rgba(236, 72, 153, 0.2)',
-        shadow: 'rgba(236, 72, 153, 0.15)',
+        icon: ExtraTrackingClockIcon,
+        bg: 'rgba(236, 72, 153, 0.16)',
+        border: 'rgba(236, 72, 153, 0.28)',
+        shadow: 'rgba(236, 72, 153, 0.24)',
         path: '/extra-class-tracking',
         roles: ['admin', 'vip-admin', 'giamthi']
+      },
+      {
+        label: 'TKB ngoại khóa',
+        icon: ExtraScheduleGridIcon,
+        bg: 'rgba(20, 184, 166, 0.16)',
+        border: 'rgba(20, 184, 166, 0.28)',
+        shadow: 'rgba(20, 184, 166, 0.24)',
+        path: '/extra-class-schedule',
+        roles: ['admin', 'vip-admin', 'giamthi', 'giaovien']
       }
     ]
   },
@@ -228,31 +258,28 @@ const FEATURE_SECTIONS = [
     items: [
       {
         label: 'Chấm vệ sinh lớp',
-        icon: Sparkles,
-        color: '#06b6d4',
-        bg: 'rgba(6, 182, 212, 0.08)',
-        border: 'rgba(6, 182, 212, 0.2)',
-        shadow: 'rgba(6, 182, 212, 0.15)',
+        icon: SanitationCleanIcon,
+        bg: 'rgba(6, 182, 212, 0.16)',
+        border: 'rgba(6, 182, 212, 0.28)',
+        shadow: 'rgba(6, 182, 212, 0.24)',
         path: '/class-sanitation',
         roles: ['admin', 'vip-admin', 'giamthi']
       },
       {
         label: 'Tính thi đua tuần',
-        icon: Trophy,
-        color: '#f59e0b',
-        bg: 'rgba(245, 158, 11, 0.08)',
-        border: 'rgba(245, 158, 11, 0.2)',
-        shadow: 'rgba(245, 158, 11, 0.15)',
+        icon: EmulationTrophyIcon,
+        bg: 'rgba(245, 158, 11, 0.16)',
+        border: 'rgba(245, 158, 11, 0.28)',
+        shadow: 'rgba(245, 158, 11, 0.24)',
         path: '/weekly-emulation',
         roles: ['admin', 'vip-admin']
       },
       {
         label: 'Theo dõi thi đua tuần',
-        icon: Award,
-        color: '#10b981',
-        bg: 'rgba(16, 185, 129, 0.08)',
-        border: 'rgba(16, 185, 129, 0.2)',
-        shadow: 'rgba(16, 185, 129, 0.15)',
+        icon: EmulationMedalIcon,
+        bg: 'rgba(16, 185, 129, 0.16)',
+        border: 'rgba(16, 185, 129, 0.28)',
+        shadow: 'rgba(16, 185, 129, 0.24)',
         path: '/weekly-emulation-tracking'
       }
     ]
@@ -278,6 +305,10 @@ export function Features() {
           }
 
           if (section.title === 'Ngoại khóa' && !isAdmin && !isGiamthi && !isGiaovien) {
+            return null;
+          }
+
+          if (section.title === 'Chương trình liên kết' && !isAdmin && !isGiamthi && !isGiaovien) {
             return null;
           }
 
@@ -315,6 +346,8 @@ export function Features() {
                     item.path === '/students' ||
                     item.path === '/extra-classes' ||
                     item.path === '/extra-class-students' ||
+                    item.path === '/linked-subjects' ||
+                    item.path === '/linked-class-students' ||
                     item.path === '/weekly-emulation'
                   )) {
                     return null;
@@ -328,13 +361,13 @@ export function Features() {
                     >
                       <div
                         className="feature-icon-wrapper"
-                        style={{ 
-                          backgroundColor: item.bg,
-                          borderColor: item.border,
-                          boxShadow: `0 6px 16px -4px ${item.shadow}`
+                        style={{
+                          '--feat-tint': item.bg,
+                          '--feat-rim': item.border,
+                          '--feat-glow': item.shadow
                         }}
                       >
-                        <Icon size={26} color={item.color} strokeWidth={1.7} />
+                        <Icon size={40} />
                       </div>
                       <span className="feature-card-label">{item.label}</span>
                     </button>

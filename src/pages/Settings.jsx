@@ -22,8 +22,8 @@ const SYSTEM_THEMES = [
     id: 'christmas',
     name: 'Giáng Sinh (Noel)',
     emoji: '🎄',
-    description: 'Đêm tuyết phủ, ông già Noel cưỡi tuần lộc & tự động bật Chế độ tối',
-    swatches: ['#0b1922', '#2d6a4f', '#d4af37']
+    description: 'Tuyết phủ mùa đông, ông già Noel cưỡi tuần lộc (hỗ trợ cả Sáng & Tối)',
+    swatches: ['#2d6a4f', '#9e2a2b', '#d4af37']
   },
   {
     id: 'tet',
@@ -136,8 +136,6 @@ export function Settings() {
       setIsProcessing(false);
     }
   };
-
-  const isChristmasTheme = activeTheme === 'christmas';
 
   React.useEffect(() => {
     fetchSystemSettings().then(data => setAcademicSettings(data));
@@ -339,24 +337,16 @@ export function Settings() {
           <Card
             className="settings-item"
             onClick={toggleDarkMode}
-            style={{ cursor: isChristmasTheme ? 'not-allowed' : 'pointer' }}
+            style={{ cursor: 'pointer' }}
           >
             <CardBody className="flex-between">
               <div className="flex-row gap-3">
                 <Moon size={20} className="text-muted" />
-                <div>
-                  <span>Chế độ tối (Dark mode)</span>
-                  {isChristmasTheme && (
-                    <p className="text-xs text-muted" style={{ margin: 0, marginTop: '2px' }}>
-                      Tự động bật bắt buộc cho chủ đề Giáng Sinh
-                    </p>
-                  )}
-                </div>
+                <span>Chế độ tối (Dark mode)</span>
               </div>
               <div className={`toggle-switch ${isDarkMode ? 'active' : ''}`} style={{ 
                 width: '44px', height: '24px', background: isDarkMode ? 'var(--success)' : 'var(--border-color)', 
-                borderRadius: '12px', position: 'relative', transition: 'background 0.3s',
-                opacity: isChristmasTheme ? 0.85 : 1
+                borderRadius: '12px', position: 'relative', transition: 'background 0.3s'
               }}>
                 <div className="toggle-knob" style={{ 
                   width: '20px', height: '20px', background: 'white', borderRadius: '50%', 

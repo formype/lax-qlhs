@@ -10,13 +10,17 @@ import { Login } from './pages/Login';
 import { ManageClasses } from './pages/ManageClasses';
 import { ManageExtraClasses } from './pages/ManageExtraClasses';
 import { ManageExtraClassStudents } from './pages/ManageExtraClassStudents';
+import { ManageLinkedSubjects } from './pages/ManageLinkedSubjects';
+import { ManageLinkedClassStudents } from './pages/ManageLinkedClassStudents';
 import { ManageStudents } from './pages/ManageStudents';
 import { ManageTeachers } from './pages/ManageTeachers';
 import { TeacherList } from './pages/TeacherList';
 import { ExtraClassStudentList } from './pages/ExtraClassStudentList';
+import { LinkedClassStudentList } from './pages/LinkedClassStudentList';
 import { Attendance } from './pages/Attendance';
 import { ExtraClassAttendance } from './pages/ExtraClassAttendance';
 import { ExtraClassTracking } from './pages/ExtraClassTracking';
+import { ExtraClassSchedule } from './pages/ExtraClassSchedule';
 import { AttendanceSearch } from './pages/AttendanceSearch';
 import { LeaveApproval } from './pages/LeaveApproval';
 import { StudentList } from './pages/StudentList';
@@ -89,6 +93,8 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
       location.pathname === '/students' ||
       location.pathname === '/extra-classes' ||
       location.pathname === '/extra-class-students' ||
+      location.pathname === '/linked-subjects' ||
+      location.pathname === '/linked-class-students' ||
       location.pathname === '/weekly-emulation'
   )) {
     alert("Bạn không có quyền truy cập chức năng này!");
@@ -245,6 +251,8 @@ function AppRoutes() {
         <Route path="/classes" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin']}><MainLayout><ManageClasses /></MainLayout></ProtectedRoute>} />
         <Route path="/extra-classes" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin']}><MainLayout><ManageExtraClasses /></MainLayout></ProtectedRoute>} />
         <Route path="/extra-class-students" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin']}><MainLayout><ManageExtraClassStudents /></MainLayout></ProtectedRoute>} />
+        <Route path="/linked-subjects" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin']}><MainLayout><ManageLinkedSubjects /></MainLayout></ProtectedRoute>} />
+        <Route path="/linked-class-students" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin']}><MainLayout><ManageLinkedClassStudents /></MainLayout></ProtectedRoute>} />
         <Route path="/students" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin']}><MainLayout><ManageStudents /></MainLayout></ProtectedRoute>} />
         <Route path="/teachers" element={<ProtectedRoute allowedRoles={['vip-admin']}><MainLayout><ManageTeachers /></MainLayout></ProtectedRoute>} />
         <Route path="/teacher-list" element={<ProtectedRoute allowedRoles={['vip-admin']}><MainLayout><TeacherList /></MainLayout></ProtectedRoute>} />
@@ -258,7 +266,9 @@ function AppRoutes() {
         <Route path="/boarding-attendance" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi']}><MainLayout><BoardingAttendance /></MainLayout></ProtectedRoute>} />
         <Route path="/student-list" element={<ProtectedRoute><MainLayout><StudentList /></MainLayout></ProtectedRoute>} />
         <Route path="/extra-class-student-list" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi', 'giaovien']}><MainLayout><ExtraClassStudentList /></MainLayout></ProtectedRoute>} />
+        <Route path="/linked-class-student-list" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi', 'giaovien']}><MainLayout><LinkedClassStudentList /></MainLayout></ProtectedRoute>} />
         <Route path="/extra-class-tracking" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi']}><MainLayout><ExtraClassTracking /></MainLayout></ProtectedRoute>} />
+        <Route path="/extra-class-schedule" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi', 'giaovien']}><MainLayout><ExtraClassSchedule /></MainLayout></ProtectedRoute>} />
         <Route path="/class-sanitation" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi']}><MainLayout><ClassSanitation /></MainLayout></ProtectedRoute>} />
         <Route path="/weekly-emulation" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin']}><MainLayout><WeeklyEmulation /></MainLayout></ProtectedRoute>} />
         <Route path="/weekly-emulation-tracking" element={<ProtectedRoute><MainLayout><WeeklyEmulationTracking /></MainLayout></ProtectedRoute>} />

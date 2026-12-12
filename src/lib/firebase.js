@@ -42,6 +42,8 @@ export const COLLECTIONS = {
   CLASSES: 'classes',
   EXTRA_CLASSES: 'extraClasses',
   EXTRA_CLASS_STUDENTS: 'extraClassStudents',
+  LINKED_SUBJECTS: 'linkedSubjects',
+  LINKED_CLASS_STUDENTS: 'linkedClassStudents',
   VIOLATIONS: 'violations',
   CONFIG: 'config',
   VIOLATION_RULES: 'violationRules',
@@ -53,7 +55,8 @@ export const COLLECTIONS = {
   SYSTEM_CONFIG: 'system_config',
   CLASS_SANITATION: 'classSanitation',
   WEEKLY_EMULATION: 'weeklyEmulations',
-  ANNOUNCEMENTS: 'app_announcements'
+  ANNOUNCEMENTS: 'app_announcements',
+  EXTRA_CLASS_SCHEDULES: 'extraClassSchedules'
 };
 
 // --- CACHE SYSTEM (Để tiết kiệm Firebase Read) ---
@@ -634,10 +637,10 @@ export const updateClass = async (classId, updates) => {
   }
 };
 
-// --- EXTRA CLASSES (LỚP NGOẠI KHÓA) ---
-export const fetchExtraClasses = async () => {
+// --- SHARED NAMED-ITEM COLLECTION HELPERS ---
+const fetchNamedCollection = async (collectionName, nameField) => {
   try {
-    const q = query(collection(db, COLLECTIONS.EXTRA_CLASSES), orderBy('createdAt', 'desc'));
+    const q = query(collection(db, collectionName), orderBy('createdAt', 'desc'));
     const querySnapshot = await getDocs(q);
     const list = [];
     querySnapshot.forEach((docSnap) => {
@@ -646,80 +649,266 @@ export const fetchExtraClasses = async () => {
     return list;
   } catch (error) {
     try {
-      const snap = await getDocs(collection(db, COLLECTIONS.EXTRA_CLASSES));
+      const snap = await getDocs(collection(db, collectionName));
       const list = [];
       snap.forEach((docSnap) => {
         list.push({ id: docSnap.id, ...docSnap.data() });
       });
-      return list.sort((a, b) => (a.tenlopngoaikhoa || a.name || '').localeCompare(b.tenlopngoaikhoa || b.name || ''));
+      return list.sort((a, b) => (a[nameField] || a.name || '').localeCompare(b[nameField] || b.name || ''));
     } catch (e) {
-      console.error("Error fetching extra classes:", e);
+      console.error(`Error fetching ${collectionName}:`, e);
       return [];
     }
   }
 };
 
-export const addExtraClass = async (classData) => {
+const normalizeNamedItemText = (value) =>
+  sanitizeText(value || '', 100).normalize('NFC').replace(/\s+/g, ' ').trim();
+
+const normalizeNamedKey = (value) =>
+  normalizeNamedItemText(value).toLowerCase();
+
+const addNamedCollectionItem = async (collectionName, nameField, itemData, labels) => {
   try {
-    const name = sanitizeText(typeof classData === 'string' ? classData : (classData.tenlopngoaikhoa || classData.name || ''), 100).trim();
+    const rawName = typeof itemData === 'string' ? itemData : (itemData?.[nameField] || itemData?.name || '');
+    const name = normalizeNamedItemText(rawName);
     if (!name) {
-      return { success: false, error: 'Vui lòng nhập tên lớp ngoại khóa.' };
+      return { success: false, error: labels.emptyError };
     }
 
-    // Check duplicate
-    const existing = await fetchExtraClasses();
-    const isDuplicate = existing.some(c => (c.tenlopngoaikhoa || c.name || '').trim().toLowerCase() === name.toLowerCase());
+    const existing = await fetchNamedCollection(collectionName, nameField);
+    const key = name.toLowerCase();
+    const isDuplicate = existing.some(c => normalizeNamedKey(c[nameField] || c.name) === key);
     if (isDuplicate) {
-      return { success: false, error: `Lớp ngoại khóa "${name}" đã tồn tại.` };
+      return { success: false, error: `${labels.itemTitle} "${name}" đã tồn tại.` };
     }
 
     const docData = {
-      tenlopngoaikhoa: name,
-      name: name,
-      createdBy: sanitizeText(typeof classData === 'object' ? (classData.createdBy || 'Admin') : 'Admin', 100),
+      [nameField]: name,
+      name,
+      createdBy: sanitizeText(typeof itemData === 'object' ? (itemData?.createdBy || 'Admin') : 'Admin', 100),
       createdAt: serverTimestamp()
     };
 
-    const docRef = await addDoc(collection(db, COLLECTIONS.EXTRA_CLASSES), docData);
+    const docRef = await addDoc(collection(db, collectionName), docData);
     return { success: true, id: docRef.id };
   } catch (error) {
-    console.error("Error adding extra class:", error);
+    console.error(`Error adding ${collectionName}:`, error);
     return { success: false, error: error.message || error.toString() };
   }
 };
 
-export const updateExtraClass = async (id, newName) => {
+const updateNamedCollectionItem = async (collectionName, id, nameField, newName, labels) => {
   try {
-    const cleanName = sanitizeText(newName, 100).trim();
+    const cleanName = normalizeNamedItemText(newName);
     if (!cleanName) {
-      return { success: false, error: 'Vui lòng nhập tên lớp ngoại khóa.' };
+      return { success: false, error: labels.emptyError };
     }
 
-    const existing = await fetchExtraClasses();
-    const isDuplicate = existing.some(c => c.id !== id && (c.tenlopngoaikhoa || c.name || '').trim().toLowerCase() === cleanName.toLowerCase());
+    const existing = await fetchNamedCollection(collectionName, nameField);
+    const key = cleanName.toLowerCase();
+    const isDuplicate = existing.some(c => c.id !== id && normalizeNamedKey(c[nameField] || c.name) === key);
     if (isDuplicate) {
-      return { success: false, error: `Tên lớp ngoại khóa "${cleanName}" đã tồn tại.` };
+      return { success: false, error: `${labels.duplicatePrefix} "${cleanName}" đã tồn tại.` };
     }
 
-    const docRef = doc(db, COLLECTIONS.EXTRA_CLASSES, id);
+    const docRef = doc(db, collectionName, id);
     await updateDoc(docRef, {
-      tenlopngoaikhoa: cleanName,
+      [nameField]: cleanName,
       name: cleanName,
       updatedAt: serverTimestamp()
     });
     return { success: true };
   } catch (error) {
-    console.error("Error updating extra class:", error);
+    console.error(`Error updating ${collectionName}:`, error);
     return { success: false, error: error.message || error.toString() };
   }
 };
 
-export const deleteExtraClass = async (id) => {
+const deleteNamedCollectionItem = async (collectionName, id) => {
   try {
-    await deleteDoc(doc(db, COLLECTIONS.EXTRA_CLASSES, id));
+    await deleteDoc(doc(db, collectionName, id));
     return { success: true };
   } catch (error) {
-    console.error("Error deleting extra class:", error);
+    console.error(`Error deleting ${collectionName}:`, error);
+    return { success: false, error: error.message || error.toString() };
+  }
+};
+
+// --- EXTRA CLASSES (LỚP NGOẠI KHÓA) ---
+export const fetchExtraClasses = () =>
+  fetchNamedCollection(COLLECTIONS.EXTRA_CLASSES, 'tenlopngoaikhoa');
+
+export const addExtraClass = (classData) =>
+  addNamedCollectionItem(COLLECTIONS.EXTRA_CLASSES, 'tenlopngoaikhoa', classData, {
+    emptyError: 'Vui lòng nhập tên lớp ngoại khóa.',
+    itemTitle: 'Lớp ngoại khóa'
+  });
+
+export const updateExtraClass = (id, newName) =>
+  updateNamedCollectionItem(COLLECTIONS.EXTRA_CLASSES, id, 'tenlopngoaikhoa', newName, {
+    emptyError: 'Vui lòng nhập tên lớp ngoại khóa.',
+    duplicatePrefix: 'Tên lớp ngoại khóa'
+  });
+
+export const deleteExtraClass = (id) =>
+  deleteNamedCollectionItem(COLLECTIONS.EXTRA_CLASSES, id);
+
+// --- LINKED SUBJECTS (CHƯƠNG TRÌNH LIÊN KẾT) ---
+export const fetchLinkedSubjects = () =>
+  fetchNamedCollection(COLLECTIONS.LINKED_SUBJECTS, 'tenmonhoc');
+
+export const addLinkedSubject = (subjectData) =>
+  addNamedCollectionItem(COLLECTIONS.LINKED_SUBJECTS, 'tenmonhoc', subjectData, {
+    emptyError: 'Vui lòng nhập tên lớp liên kết.',
+    itemTitle: 'Lớp liên kết'
+  });
+
+export const updateLinkedSubject = (id, newName) =>
+  updateNamedCollectionItem(COLLECTIONS.LINKED_SUBJECTS, id, 'tenmonhoc', newName, {
+    emptyError: 'Vui lòng nhập tên lớp liên kết.',
+    duplicatePrefix: 'Tên lớp liên kết'
+  });
+
+export const deleteLinkedSubject = (id) =>
+  deleteNamedCollectionItem(COLLECTIONS.LINKED_SUBJECTS, id);
+
+// --- EXTRA CLASS SCHEDULES (TKB NGOẠI KHÓA) ---
+export const getExtraScheduleMeta = async () => {
+  try {
+    const snap = await getDoc(doc(db, 'settings', 'extra_schedule_meta'));
+    if (snap.exists()) {
+      return {
+        title: 'THỜI KHÓA BIỂU CÂU LẠC BỘ NGOẠI KHÓA NĂM HỌC: 2026 - 2027',
+        effectiveDate: 'Áp dụng từ 05/10/2026',
+        ...snap.data()
+      };
+    }
+    return {
+      title: 'THỜI KHÓA BIỂU CÂU LẠC BỘ NGOẠI KHÓA NĂM HỌC: 2026 - 2027',
+      effectiveDate: 'Áp dụng từ 05/10/2026'
+    };
+  } catch (error) {
+    console.error("Error getting extra schedule meta:", error);
+    return {
+      title: 'THỜI KHÓA BIỂU CÂU LẠC BỘ NGOẠI KHÓA NĂM HỌC: 2026 - 2027',
+      effectiveDate: 'Áp dụng từ 05/10/2026'
+    };
+  }
+};
+
+export const updateExtraScheduleMeta = async ({ title, effectiveDate }) => {
+  try {
+    await setDoc(doc(db, 'settings', 'extra_schedule_meta'), {
+      title: sanitizeText(title || '', 200).trim(),
+      effectiveDate: sanitizeText(effectiveDate || '', 120).trim(),
+      updatedAt: Date.now()
+    }, { merge: true });
+    return { success: true };
+  } catch (error) {
+    console.error("Error updating extra schedule meta:", error);
+    return { success: false, error: error.message || error.toString() };
+  }
+};
+
+export const listenToExtraClassSchedules = (callback) => {
+  const colRef = collection(db, COLLECTIONS.EXTRA_CLASS_SCHEDULES);
+  return onSnapshot(colRef, (snap) => {
+    const list = [];
+    snap.forEach((docSnap) => {
+      list.push({ id: docSnap.id, ...docSnap.data() });
+    });
+    list.sort((a, b) => {
+      const orderA = Number(a.order) || 999999;
+      const orderB = Number(b.order) || 999999;
+      if (orderA !== orderB) return orderA - orderB;
+      return (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0);
+    });
+    callback(list);
+  }, (error) => {
+    console.error("Error listening to extra class schedules:", error);
+  });
+};
+
+const normalizeScheduleSlots = (scheduleObj = {}) => ({
+  thu2: sanitizeText(scheduleObj.thu2 || '', 40).trim(),
+  thu3: sanitizeText(scheduleObj.thu3 || '', 40).trim(),
+  thu4: sanitizeText(scheduleObj.thu4 || '', 40).trim(),
+  thu5: sanitizeText(scheduleObj.thu5 || '', 40).trim(),
+  thu6: sanitizeText(scheduleObj.thu6 || '', 40).trim()
+});
+
+export const addExtraClassSchedule = async (scheduleData) => {
+  try {
+    const subjectName = sanitizeText(scheduleData.subjectName || scheduleData.extraClassName || '', 150).trim();
+    if (!subjectName) {
+      return { success: false, error: 'Vui lòng nhập hoặc chọn tên môn học / lớp ngoại khóa.' };
+    }
+
+    const schedule = normalizeScheduleSlots(scheduleData.schedule || {});
+    const rawCount = scheduleData.studentCount;
+    const studentCount = (rawCount === '' || rawCount === null || rawCount === undefined)
+      ? null
+      : Math.max(0, Number(rawCount) || 0);
+
+    const payload = {
+      order: Number(scheduleData.order) || Date.now(),
+      extraClassId: String(scheduleData.extraClassId || ''),
+      subjectName,
+      studentCount,
+      schedule,
+      location: sanitizeText(scheduleData.location || '', 120).trim(),
+      note: sanitizeText(scheduleData.note || '', 250).trim(),
+      createdBy: sanitizeText(scheduleData.createdBy || 'Admin', 100),
+      createdAt: Date.now()
+    };
+
+    const docRef = await addDoc(collection(db, COLLECTIONS.EXTRA_CLASS_SCHEDULES), payload);
+    return { success: true, id: docRef.id, data: { id: docRef.id, ...payload } };
+  } catch (error) {
+    console.error("Error adding extra class schedule:", error);
+    return { success: false, error: error.message || error.toString() };
+  }
+};
+
+export const updateExtraClassSchedule = async (id, scheduleData) => {
+  try {
+    const subjectName = sanitizeText(scheduleData.subjectName || scheduleData.extraClassName || '', 150).trim();
+    if (!subjectName) {
+      return { success: false, error: 'Vui lòng nhập hoặc chọn tên môn học / lớp ngoại khóa.' };
+    }
+
+    const schedule = normalizeScheduleSlots(scheduleData.schedule || {});
+    const rawCount = scheduleData.studentCount;
+    const studentCount = (rawCount === '' || rawCount === null || rawCount === undefined)
+      ? null
+      : Math.max(0, Number(rawCount) || 0);
+
+    const payload = {
+      order: Number(scheduleData.order) || 1,
+      extraClassId: String(scheduleData.extraClassId || ''),
+      subjectName,
+      studentCount,
+      schedule,
+      location: sanitizeText(scheduleData.location || '', 120).trim(),
+      note: sanitizeText(scheduleData.note || '', 250).trim(),
+      updatedAt: Date.now()
+    };
+
+    await updateDoc(doc(db, COLLECTIONS.EXTRA_CLASS_SCHEDULES, id), payload);
+    return { success: true };
+  } catch (error) {
+    console.error("Error updating extra class schedule:", error);
+    return { success: false, error: error.message || error.toString() };
+  }
+};
+
+export const deleteExtraClassSchedule = async (id) => {
+  try {
+    await deleteDoc(doc(db, COLLECTIONS.EXTRA_CLASS_SCHEDULES, id));
+    return { success: true };
+  } catch (error) {
+    console.error("Error deleting extra class schedule:", error);
     return { success: false, error: error.message || error.toString() };
   }
 };
@@ -767,27 +956,25 @@ export const sortExtraClassStudents = (students) => {
   });
 };
 
-export const fetchAllExtraClassStudents = async () => {
+// --- SHARED CLASS-STUDENTS ENROLLMENT HELPERS ---
+const fetchAllClassEnrollments = async (collectionName) => {
   try {
-    const snap = await getDocs(collection(db, COLLECTIONS.EXTRA_CLASS_STUDENTS));
+    const snap = await getDocs(collection(db, collectionName));
     const list = [];
     snap.forEach((docSnap) => {
       list.push({ id: docSnap.id, ...docSnap.data() });
     });
     return sortExtraClassStudents(list);
   } catch (error) {
-    console.error("Error fetching all extra class students:", error);
+    console.error(`Error fetching all enrollments from ${collectionName}:`, error);
     return [];
   }
 };
 
-export const fetchStudentsForExtraClass = async (extraClassId) => {
+const fetchClassEnrollmentsByClass = async (collectionName, idField, classId) => {
   try {
-    if (!extraClassId) return [];
-    const q = query(
-      collection(db, COLLECTIONS.EXTRA_CLASS_STUDENTS), 
-      where('extraClassId', '==', extraClassId)
-    );
+    if (!classId) return [];
+    const q = query(collection(db, collectionName), where(idField, '==', classId));
     const snap = await getDocs(q);
     const list = [];
     snap.forEach((docSnap) => {
@@ -795,28 +982,74 @@ export const fetchStudentsForExtraClass = async (extraClassId) => {
     });
     return sortExtraClassStudents(list);
   } catch (error) {
-    console.error("Error fetching extra class students:", error);
+    console.error(`Error fetching enrollments from ${collectionName}:`, error);
     return [];
   }
 };
 
-export const addStudentsToExtraClass = async (extraClassId, extraClassName, studentsList, createdBy = 'Admin') => {
+export const extractGradeNumber = (value) => {
+  const str = String(value || '').trim();
+  if (!str) return '';
+  const match = str.match(/(\d+)/);
+  return match ? match[1] : '';
+};
+
+// Parse `<Khối>-<Tên lớp>-<Thứ tự lớp>` (e.g. `6-TA-1` -> { grade: '6', classGroupName: 'TA' })
+export const parseLinkedClassParts = (rawName) => {
+  const clean = String(rawName || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+  if (!clean) return { grade: '', classGroupName: '' };
+
+  const parts = clean.split('-').map((p) => p.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    const gradeMatch = parts[0].match(/^(?:khối\s*)?(\d+)$/i);
+    if (gradeMatch) {
+      const rest = parts.length >= 3 ? parts.slice(1, parts.length - 1) : parts.slice(1);
+      return {
+        grade: gradeMatch[1],
+        classGroupName: rest.join('-').trim()
+      };
+    }
+  }
+  return {
+    grade: '',
+    classGroupName: clean
+  };
+};
+
+const addStudentsToClassCollection = async ({
+  collectionName,
+  idField,
+  nameField,
+  classId,
+  className,
+  studentsList,
+  createdBy = 'Admin',
+  enforceSingleClass = true,
+  enforceLinkedRules = false
+}) => {
   try {
-    if (!extraClassId || !studentsList || studentsList.length === 0) {
+    if (!classId || !studentsList || studentsList.length === 0) {
       return { success: false, error: 'Dữ liệu không hợp lệ.' };
     }
 
-    // Fetch existing enrolled students across all extra classes to enforce 1-class rule
-    const existingSnap = await getDocs(collection(db, COLLECTIONS.EXTRA_CLASS_STUDENTS));
     const existingMap = new Map();
-    existingSnap.forEach((docSnap) => {
-      const data = docSnap.data();
-      const m = (data.mahs || '').trim().toUpperCase();
-      if (m) {
-        existingMap.set(m, data);
-      }
-    });
+    const existingListMap = new Map();
+    if (enforceSingleClass || enforceLinkedRules) {
+      const existingSnap = await getDocs(collection(db, collectionName));
+      existingSnap.forEach((docSnap) => {
+        const data = docSnap.data();
+        const m = (data.mahs || '').trim().toUpperCase();
+        if (m) {
+          existingMap.set(m, data);
+          if (!existingListMap.has(m)) {
+            existingListMap.set(m, []);
+          }
+          existingListMap.get(m).push(data);
+        }
+      });
+    }
 
+    const targetParts = enforceLinkedRules ? parseLinkedClassParts(className) : null;
     const chunkSize = 450;
     let addedCount = 0;
     let skippedCount = 0;
@@ -824,25 +1057,56 @@ export const addStudentsToExtraClass = async (extraClassId, extraClassName, stud
     for (let i = 0; i < studentsList.length; i += chunkSize) {
       const chunk = studentsList.slice(i, i + chunkSize);
       const batch = writeBatch(db);
+      let chunkOps = 0;
 
       chunk.forEach((st) => {
         const cleanMahs = sanitizeText(st.mahs || '', 50).trim().toUpperCase();
         if (!cleanMahs) return;
-        
-        // If student is already enrolled in ANY other extra class, skip them
-        const existing = existingMap.get(cleanMahs);
-        if (existing && existing.extraClassId !== extraClassId) {
-          skippedCount++;
-          return;
+
+        if (enforceSingleClass) {
+          const existing = existingMap.get(cleanMahs);
+          if (existing && existing[idField] !== classId) {
+            skippedCount++;
+            return;
+          }
         }
 
-        // Doc ID format ensures no duplicates for the same student in this extra class
-        const safeDocId = `${extraClassId}_${cleanMahs.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-        const docRef = doc(db, COLLECTIONS.EXTRA_CLASS_STUDENTS, safeDocId);
+        if (enforceLinkedRules) {
+          const studentGrade = extractGradeNumber(st.khoi || st.tenlop || st.lop || st.className || '');
+          if (targetParts?.grade && studentGrade && studentGrade !== targetParts.grade) {
+            skippedCount++;
+            return;
+          }
+
+          const currentEnrollments = existingListMap.get(cleanMahs) || [];
+          const hasConflict = currentEnrollments.some((existing) => {
+            if (existing[idField] === classId) return false;
+            const existingParts = parseLinkedClassParts(existing[nameField] || '');
+            if (targetParts?.grade && existingParts.grade && existingParts.grade !== targetParts.grade) {
+              return true;
+            }
+            if (
+              targetParts?.classGroupName &&
+              existingParts.classGroupName &&
+              existingParts.classGroupName.toLowerCase() === targetParts.classGroupName.toLowerCase()
+            ) {
+              return true;
+            }
+            return false;
+          });
+
+          if (hasConflict) {
+            skippedCount++;
+            return;
+          }
+        }
+
+        const safeDocId = `${classId}_${cleanMahs.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+        const docRef = doc(db, collectionName, safeDocId);
 
         const data = {
-          extraClassId,
-          extraClassName: sanitizeText(extraClassName, 100),
+          [idField]: classId,
+          [nameField]: sanitizeText(className, 100),
           mahs: cleanMahs,
           hoten: sanitizeText(st.hoten || '', 100),
           tenlop: sanitizeText(st.tenlop || st.lop || st.className || '', 50),
@@ -852,49 +1116,71 @@ export const addStudentsToExtraClass = async (extraClassId, extraClassName, stud
         };
 
         batch.set(docRef, data, { merge: true });
-        existingMap.set(cleanMahs, data);
+        chunkOps++;
+        if (enforceSingleClass) {
+          existingMap.set(cleanMahs, data);
+        }
+        if (enforceLinkedRules) {
+          const list = existingListMap.get(cleanMahs) || [];
+          if (!list.some((item) => item[idField] === classId)) {
+            list.push(data);
+            existingListMap.set(cleanMahs, list);
+          }
+        }
         addedCount++;
       });
 
-      await batch.commit();
+      if (chunkOps > 0) {
+        await batch.commit();
+      }
     }
 
     return { success: true, count: addedCount, skipped: skippedCount };
   } catch (error) {
-    console.error("Error adding students to extra class:", error);
+    console.error(`Error adding students to ${collectionName}:`, error);
     return { success: false, error: error.message || error.toString() };
   }
 };
 
-export const removeStudentFromExtraClass = async (docId) => {
+const removeClassEnrollment = async (collectionName, docId) => {
   try {
-    await deleteDoc(doc(db, COLLECTIONS.EXTRA_CLASS_STUDENTS, docId));
+    await deleteDoc(doc(db, collectionName, docId));
     return { success: true };
   } catch (error) {
-    console.error("Error removing student from extra class:", error);
+    console.error(`Error removing enrollment from ${collectionName}:`, error);
     return { success: false, error: error.message || error.toString() };
   }
 };
 
-export const removeMultipleStudentsFromExtraClass = async (docIds) => {
+const removeMultipleClassEnrollments = async (collectionName, docIds) => {
   try {
     const chunkSize = 450;
     for (let i = 0; i < docIds.length; i += chunkSize) {
       const chunk = docIds.slice(i, i + chunkSize);
       const batch = writeBatch(db);
       chunk.forEach(id => {
-        batch.delete(doc(db, COLLECTIONS.EXTRA_CLASS_STUDENTS, id));
+        batch.delete(doc(db, collectionName, id));
       });
       await batch.commit();
     }
     return { success: true };
   } catch (error) {
-    console.error("Error batch removing students from extra class:", error);
+    console.error(`Error batch removing enrollments from ${collectionName}:`, error);
     return { success: false, error: error.message || error.toString() };
   }
 };
 
-export const transferExtraClassStudents = async (fromClassId, toClassId, toClassName, studentsList, updatedBy = 'Admin') => {
+const transferClassEnrollments = async ({
+  collectionName,
+  idField,
+  nameField,
+  fromClassId,
+  toClassId,
+  toClassName,
+  studentsList,
+  updatedBy = 'Admin',
+  enforceLinkedRules = false
+}) => {
   try {
     if (!fromClassId || !toClassId || !studentsList || studentsList.length === 0) {
       return { success: false, error: 'Dữ liệu chuyển lớp không hợp lệ.' };
@@ -903,52 +1189,184 @@ export const transferExtraClassStudents = async (fromClassId, toClassId, toClass
       return { success: false, error: 'Lớp chuyển đến phải khác lớp hiện tại.' };
     }
 
-    const chunkSize = 200; // each transfer performs 1 delete + 1 set = 2 ops, 200 * 2 = 400 < 500 limit
+    const existingListMap = new Map();
+    const toParts = enforceLinkedRules ? parseLinkedClassParts(toClassName) : null;
+    if (enforceLinkedRules) {
+      const existingSnap = await getDocs(collection(db, collectionName));
+      existingSnap.forEach((docSnap) => {
+        const data = docSnap.data();
+        const m = (data.mahs || '').trim().toUpperCase();
+        if (m) {
+          if (!existingListMap.has(m)) {
+            existingListMap.set(m, []);
+          }
+          existingListMap.get(m).push(data);
+        }
+      });
+    }
+
+    const chunkSize = 200;
     let transferredCount = 0;
+    let skippedCount = 0;
 
     for (let i = 0; i < studentsList.length; i += chunkSize) {
       const chunk = studentsList.slice(i, i + chunkSize);
       const batch = writeBatch(db);
+      let chunkOps = 0;
 
       chunk.forEach((st) => {
         const cleanMahs = sanitizeText(st.mahs || '', 50).trim().toUpperCase();
         if (!cleanMahs) return;
 
-        // Old document ref in fromClass
+        if (enforceLinkedRules) {
+          const studentGrade = extractGradeNumber(st.khoi || st.tenlop || st.lop || st.className || '');
+          if (toParts?.grade && studentGrade && studentGrade !== toParts.grade) {
+            skippedCount++;
+            return;
+          }
+
+          const currentEnrollments = existingListMap.get(cleanMahs) || [];
+          const hasConflict = currentEnrollments.some((existing) => {
+            if (existing[idField] === fromClassId) return false;
+            if (existing[idField] === toClassId) return true;
+            const existingParts = parseLinkedClassParts(existing[nameField] || '');
+            if (toParts?.grade && existingParts.grade && existingParts.grade !== toParts.grade) {
+              return true;
+            }
+            if (
+              toParts?.classGroupName &&
+              existingParts.classGroupName &&
+              existingParts.classGroupName.toLowerCase() === toParts.classGroupName.toLowerCase()
+            ) {
+              return true;
+            }
+            return false;
+          });
+
+          if (hasConflict) {
+            skippedCount++;
+            return;
+          }
+        }
+
         const oldDocId = st.id || `${fromClassId}_${cleanMahs.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-        const oldDocRef = doc(db, COLLECTIONS.EXTRA_CLASS_STUDENTS, oldDocId);
+        const oldDocRef = doc(db, collectionName, oldDocId);
         batch.delete(oldDocRef);
 
-        // New document ref in toClass
         const newDocId = `${toClassId}_${cleanMahs.replace(/[^a-zA-Z0-9_-]/g, '_')}`;
-        const newDocRef = doc(db, COLLECTIONS.EXTRA_CLASS_STUDENTS, newDocId);
+        const newDocRef = doc(db, collectionName, newDocId);
 
         const newData = {
-          extraClassId: toClassId,
-          extraClassName: sanitizeText(toClassName, 100),
+          [idField]: toClassId,
+          [nameField]: sanitizeText(toClassName, 100),
           mahs: cleanMahs,
           hoten: sanitizeText(st.hoten || '', 100),
           tenlop: sanitizeText(st.tenlop || st.lop || '', 50),
           studentId: st.studentId || null,
-          transferredFrom: sanitizeText(st.extraClassName || '', 100),
+          transferredFrom: sanitizeText(st[nameField] || '', 100),
           transferredAt: serverTimestamp(),
           updatedBy: sanitizeText(updatedBy, 100),
           createdAt: st.createdAt || serverTimestamp()
         };
 
         batch.set(newDocRef, newData, { merge: true });
+        chunkOps++;
         transferredCount++;
       });
 
-      await batch.commit();
+      if (chunkOps > 0) {
+        await batch.commit();
+      }
     }
 
-    return { success: true, count: transferredCount };
+    if (transferredCount === 0 && skippedCount > 0) {
+      return {
+        success: false,
+        error: 'Không có học sinh hợp lệ để chuyển (lớp liên kết yêu cầu cùng khối và khác tên lớp đã học).'
+      };
+    }
+
+    return { success: true, count: transferredCount, skipped: skippedCount };
   } catch (error) {
-    console.error("Error transferring extra class students:", error);
+    console.error(`Error transferring enrollments in ${collectionName}:`, error);
     return { success: false, error: error.message || error.toString() };
   }
 };
+
+export const fetchAllExtraClassStudents = () =>
+  fetchAllClassEnrollments(COLLECTIONS.EXTRA_CLASS_STUDENTS);
+
+export const fetchStudentsForExtraClass = (extraClassId) =>
+  fetchClassEnrollmentsByClass(COLLECTIONS.EXTRA_CLASS_STUDENTS, 'extraClassId', extraClassId);
+
+export const addStudentsToExtraClass = (extraClassId, extraClassName, studentsList, createdBy = 'Admin') =>
+  addStudentsToClassCollection({
+    collectionName: COLLECTIONS.EXTRA_CLASS_STUDENTS,
+    idField: 'extraClassId',
+    nameField: 'extraClassName',
+    classId: extraClassId,
+    className: extraClassName,
+    studentsList,
+    createdBy,
+    enforceSingleClass: true
+  });
+
+export const removeStudentFromExtraClass = (docId) =>
+  removeClassEnrollment(COLLECTIONS.EXTRA_CLASS_STUDENTS, docId);
+
+export const removeMultipleStudentsFromExtraClass = (docIds) =>
+  removeMultipleClassEnrollments(COLLECTIONS.EXTRA_CLASS_STUDENTS, docIds);
+
+export const transferExtraClassStudents = (fromClassId, toClassId, toClassName, studentsList, updatedBy = 'Admin') =>
+  transferClassEnrollments({
+    collectionName: COLLECTIONS.EXTRA_CLASS_STUDENTS,
+    idField: 'extraClassId',
+    nameField: 'extraClassName',
+    fromClassId,
+    toClassId,
+    toClassName,
+    studentsList,
+    updatedBy
+  });
+
+// --- LINKED CLASS STUDENTS (HỌC SINH LỚP LIÊN KẾT) ---
+export const fetchAllLinkedClassStudents = () =>
+  fetchAllClassEnrollments(COLLECTIONS.LINKED_CLASS_STUDENTS);
+
+export const fetchStudentsForLinkedClass = (linkedClassId) =>
+  fetchClassEnrollmentsByClass(COLLECTIONS.LINKED_CLASS_STUDENTS, 'linkedClassId', linkedClassId);
+
+export const addStudentsToLinkedClass = (linkedClassId, linkedClassName, studentsList, createdBy = 'Admin') =>
+  addStudentsToClassCollection({
+    collectionName: COLLECTIONS.LINKED_CLASS_STUDENTS,
+    idField: 'linkedClassId',
+    nameField: 'linkedClassName',
+    classId: linkedClassId,
+    className: linkedClassName,
+    studentsList,
+    createdBy,
+    enforceSingleClass: false,
+    enforceLinkedRules: true
+  });
+
+export const removeStudentFromLinkedClass = (docId) =>
+  removeClassEnrollment(COLLECTIONS.LINKED_CLASS_STUDENTS, docId);
+
+export const removeMultipleStudentsFromLinkedClass = (docIds) =>
+  removeMultipleClassEnrollments(COLLECTIONS.LINKED_CLASS_STUDENTS, docIds);
+
+export const transferLinkedClassStudents = (fromClassId, toClassId, toClassName, studentsList, updatedBy = 'Admin') =>
+  transferClassEnrollments({
+    collectionName: COLLECTIONS.LINKED_CLASS_STUDENTS,
+    idField: 'linkedClassId',
+    nameField: 'linkedClassName',
+    fromClassId,
+    toClassId,
+    toClassName,
+    studentsList,
+    updatedBy,
+    enforceLinkedRules: true
+  });
 
 // --- STUDENTS ---
 export const fetchStudents = async (filters = {}, forceRefresh = false) => {
@@ -2300,6 +2718,8 @@ export const deleteAllData = async () => {
       COLLECTIONS.CLASSES,
       COLLECTIONS.EXTRA_CLASSES,
       COLLECTIONS.EXTRA_CLASS_STUDENTS,
+      COLLECTIONS.LINKED_SUBJECTS,
+      COLLECTIONS.LINKED_CLASS_STUDENTS,
       COLLECTIONS.VIOLATIONS,
       COLLECTIONS.ATTENDANCE,
       COLLECTIONS.NOTIFICATIONS,
@@ -2340,6 +2760,8 @@ export const importDatabase = async (backupData) => {
       { name: COLLECTIONS.CLASSES, data: backupData.classes || [] },
       { name: COLLECTIONS.EXTRA_CLASSES, data: backupData.extraClasses || backupData.extra_classes || [] },
       { name: COLLECTIONS.EXTRA_CLASS_STUDENTS, data: backupData.extraClassStudents || backupData.extra_class_students || [] },
+      { name: COLLECTIONS.LINKED_SUBJECTS, data: backupData.linkedSubjects || backupData.linked_subjects || [] },
+      { name: COLLECTIONS.LINKED_CLASS_STUDENTS, data: backupData.linkedClassStudents || backupData.linked_class_students || [] },
       { name: COLLECTIONS.VIOLATIONS, data: backupData.violations || [] },
       { name: COLLECTIONS.ATTENDANCE, data: backupData.attendance || [] },
       { name: COLLECTIONS.NOTIFICATIONS, data: backupData.notifications || [] },
