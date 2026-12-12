@@ -445,6 +445,31 @@ export function ExtraScheduleGridIcon({ size = 40 }) {
   );
 }
 
+export function Ic3ScheduleIcon({ size = 40 }) {
+  const uid = useId().replace(/:/g, '');
+  const scr = `ic3-s-${uid}`;
+  return (
+    <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id={scr} x1="8" y1="9" x2="40" y2="33" gradientUnits="userSpaceOnUse">
+          <stop stopColor="#38bdf8" />
+          <stop offset="0.55" stopColor="#2563eb" />
+          <stop offset="1" stopColor="#4f46e5" />
+        </linearGradient>
+      </defs>
+      <rect x="7" y="9" width="34" height="24" rx="5" fill={`url(#${scr})`} />
+      <rect x="10.5" y="12.5" width="27" height="17" rx="2.5" fill="#eff6ff" fillOpacity="0.95" />
+      <rect x="13" y="15.5" width="6.5" height="4.5" rx="1.2" fill="#2563eb" />
+      <rect x="20.8" y="15.5" width="6.5" height="4.5" rx="1.2" fill="#0ea5e9" />
+      <rect x="28.6" y="15.5" width="6.5" height="4.5" rx="1.2" fill="#6366f1" />
+      <rect x="13" y="21.8" width="10.5" height="4.5" rx="1.2" fill="#93c5fd" />
+      <rect x="25" y="21.8" width="10.1" height="4.5" rx="1.2" fill="#f59e0b" />
+      <path d="M21 33H27L28.5 38H19.5L21 33Z" fill="#64748b" />
+      <rect x="15" y="37.5" width="18" height="3" rx="1.5" fill="#334155" />
+    </svg>
+  );
+}
+
 export function SanitationCleanIcon({ size = 40 }) {
   const uid = useId().replace(/:/g, '');
   const orb = `sc-o-${uid}`;

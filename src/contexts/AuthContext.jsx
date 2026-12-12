@@ -49,8 +49,22 @@ export const AuthProvider = ({ children }) => {
     latestVersion: '1.0.0',
     downloadLink: '',
     maintenanceMode: false,
-    activeTheme: (typeof window !== 'undefined' && localStorage.getItem('qlhs_active_theme')) || 'default'
+    activeTheme: (typeof window !== 'undefined' && localStorage.getItem('qlhs_active_theme')) || 'default',
+    otaEnabled: false,
+    otaVersion: '',
+    otaBuildId: '',
+    otaBundleUrl: '',
+    otaNotes: '',
+    otaRequestedAt: 0,
+    otaRequestedBy: '',
+    minNativeVersion: ''
   }));
+  const [ic3AccessConfig, setIc3AccessConfig] = useState({
+    allowedUserIds: [],
+    allowedNames: [],
+    revokedUserIds: [],
+    revokedNames: []
+  });
   const [themeDarkPrefs, setThemeDarkPrefs] = useState(() => {
     if (typeof window === 'undefined') return {};
     try {
@@ -78,15 +92,40 @@ export const AuthProvider = ({ children }) => {
           latestVersion: data.latestVersion || '1.0.0',
           downloadLink: data.downloadLink || '',
           maintenanceMode: Boolean(data.maintenanceMode),
-          activeTheme: resolvedTheme
+          activeTheme: resolvedTheme,
+          otaEnabled: Boolean(data.otaEnabled),
+          otaVersion: data.otaVersion || '',
+          otaBuildId: data.otaBuildId || '',
+          otaBundleUrl: data.otaBundleUrl || '',
+          otaNotes: data.otaNotes || '',
+          otaRequestedAt: Number(data.otaRequestedAt) || 0,
+          otaRequestedBy: data.otaRequestedBy || '',
+          minNativeVersion: data.minNativeVersion || ''
         });
       }
     }, (err) => {
       console.error("Lỗi khi theo dõi cấu hình hệ thống:", err);
     });
 
+    const accessDocRef = doc(db, 'settings', 'ic3_schedule_access');
+    const unsubscribeIc3Access = onSnapshot(accessDocRef, (docSnap) => {
+      if (docSnap.exists()) {
+        setIc3AccessConfig(docSnap.data());
+      } else {
+        setIc3AccessConfig({
+          allowedUserIds: [],
+          allowedNames: [],
+          revokedUserIds: [],
+          revokedNames: []
+        });
+      }
+    }, (err) => {
+      console.error("Lỗi khi theo dõi phân quyền TKB IC3:", err);
+    });
+
     return () => {
       unsubscribeConfig();
+      unsubscribeIc3Access();
     };
   }, []);
 
@@ -257,6 +296,7 @@ export const AuthProvider = ({ children }) => {
       logout, 
       updateContextUser,
       systemConfig,
+      ic3AccessConfig,
       isMaintenanceMode,
       activeTheme,
       isDarkMode,

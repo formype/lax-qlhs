@@ -23,11 +23,13 @@ import {
   ExtraStudentGroupIcon,
   ExtraTrackingClockIcon,
   ExtraScheduleGridIcon,
+  Ic3ScheduleIcon,
   SanitationCleanIcon,
   EmulationTrophyIcon,
   EmulationMedalIcon
 } from '../components/icons/FeatureIcons';
 import { useAuth } from '../contexts/AuthContext';
+import { canViewIc3Schedule } from '../lib/ic3Schedule';
 import './Features.css';
 
 const FEATURE_SECTIONS = [
@@ -189,6 +191,14 @@ const FEATURE_SECTIONS = [
         shadow: 'rgba(245, 158, 11, 0.24)',
         path: '/linked-class-student-list',
         roles: ['admin', 'vip-admin', 'giamthi', 'giaovien']
+      },
+      {
+        label: 'TKB IC3',
+        icon: Ic3ScheduleIcon,
+        bg: 'rgba(37, 99, 235, 0.16)',
+        border: 'rgba(37, 99, 235, 0.28)',
+        shadow: 'rgba(37, 99, 235, 0.24)',
+        path: '/ic3-schedule'
       }
     ]
   },
@@ -288,7 +298,7 @@ const FEATURE_SECTIONS = [
 
 export function Features() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, ic3AccessConfig } = useAuth();
 
   return (
     <>
@@ -299,6 +309,7 @@ export function Features() {
           const isVipAdmin = user?.role?.includes('vip-admin');
           const isGiamthi = user?.role?.includes('giamthi');
           const isGiaovien = user?.role?.includes('giaovien');
+          const hasIc3View = canViewIc3Schedule(user, ic3AccessConfig);
 
           if (section.title === 'Nhập thông tin' && !isAdmin && !isGiamthi) {
             return null;
@@ -308,7 +319,7 @@ export function Features() {
             return null;
           }
 
-          if (section.title === 'Chương trình liên kết' && !isAdmin && !isGiamthi && !isGiaovien) {
+          if (section.title === 'Chương trình liên kết' && !isAdmin && !isGiamthi && !isGiaovien && !hasIc3View) {
             return null;
           }
 
@@ -320,6 +331,10 @@ export function Features() {
               </div>
               <div className="feature-grid">
                 {section.items.map((item) => {
+                  if (item.path === '/ic3-schedule' && !hasIc3View) {
+                    return null;
+                  }
+
                   if (item.roles && !item.roles.some(r => user?.role?.includes(r))) {
                     return null;
                   }

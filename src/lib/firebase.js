@@ -56,7 +56,8 @@ export const COLLECTIONS = {
   CLASS_SANITATION: 'classSanitation',
   WEEKLY_EMULATION: 'weeklyEmulations',
   ANNOUNCEMENTS: 'app_announcements',
-  EXTRA_CLASS_SCHEDULES: 'extraClassSchedules'
+  EXTRA_CLASS_SCHEDULES: 'extraClassSchedules',
+  IC3_SCHEDULES: 'ic3Schedules'
 };
 
 // --- CACHE SYSTEM (Để tiết kiệm Firebase Read) ---
@@ -2504,17 +2505,32 @@ export const updateSystemSettings = async (settingsData) => {
   }
 };
 
+const DEFAULT_SYSTEM_CONFIG = {
+  latestVersion: '1.0.0',
+  downloadLink: '',
+  maintenanceMode: false,
+  activeTheme: 'default',
+  otaEnabled: false,
+  otaVersion: '',
+  otaBuildId: '',
+  otaBundleUrl: '',
+  otaNotes: '',
+  otaRequestedAt: 0,
+  otaRequestedBy: '',
+  minNativeVersion: ''
+};
+
 export const getSystemConfig = async () => {
   try {
     const docRef = doc(db, 'settings', 'system_config');
     const docSnap = await getDoc(docRef);
     if (docSnap.exists()) {
-      return { latestVersion: '1.0.0', downloadLink: '', maintenanceMode: false, activeTheme: 'default', ...docSnap.data() };
+      return { ...DEFAULT_SYSTEM_CONFIG, ...docSnap.data() };
     }
-    return { latestVersion: '1.0.0', downloadLink: '', maintenanceMode: false, activeTheme: 'default' };
+    return { ...DEFAULT_SYSTEM_CONFIG };
   } catch (error) {
     console.error("Error getting system config:", error);
-    return { latestVersion: '1.0.0', downloadLink: '', maintenanceMode: false, activeTheme: 'default' };
+    return { ...DEFAULT_SYSTEM_CONFIG };
   }
 };
 

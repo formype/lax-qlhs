@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { MemoryRouter as Router, Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
 import { BottomNav } from './components/layout/BottomNav';
 import { Dashboard } from './pages/Dashboard';
@@ -17,6 +17,7 @@ import { ManageTeachers } from './pages/ManageTeachers';
 import { TeacherList } from './pages/TeacherList';
 import { ExtraClassStudentList } from './pages/ExtraClassStudentList';
 import { LinkedClassStudentList } from './pages/LinkedClassStudentList';
+import { Ic3Schedule } from './pages/Ic3Schedule';
 import { Attendance } from './pages/Attendance';
 import { ExtraClassAttendance } from './pages/ExtraClassAttendance';
 import { ExtraClassTracking } from './pages/ExtraClassTracking';
@@ -37,20 +38,28 @@ import { ManageUpdates } from './pages/ManageUpdates';
 import { ManageNotifications } from './pages/ManageNotifications';
 import { Notifications } from './pages/Notifications';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
+import { canViewIc3Schedule } from './lib/ic3Schedule';
+import { Capacitor } from '@capacitor/core';
 import { App as CapacitorApp } from '@capacitor/app';
 import { getSystemConfig } from './lib/firebase';
 import { APP_VERSION, isUpdateRequired } from './config';
+import {
+  getInstalledBundleStatus,
+  markWebOtaSeen,
+  performInAppOtaUpdate,
+  shouldApplyOtaUpdate
+} from './lib/otaUpdater';
 import { Button } from './components/ui/Button';
 import { ChristmasEffects } from './components/ui/ChristmasEffects';
 import { TetEffects } from './components/ui/TetEffects';
 import { AnnouncementModal } from './components/ui/AnnouncementModal';
-import { X } from 'lucide-react';
+import { RefreshCw, X } from 'lucide-react';
 import './App.css';
 import './styles/christmas-theme.css';
 import './styles/tet-theme.css';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
-  const { user, isMaintenanceMode } = useAuth();
+  const { user, isMaintenanceMode, ic3AccessConfig } = useAuth();
   const location = useLocation();
 
   if (!user) {
@@ -101,6 +110,11 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
     return <Navigate to="/" replace />;
   }
 
+  if (location.pathname === '/ic3-schedule' && !canViewIc3Schedule(user, ic3AccessConfig)) {
+    alert("Bạn không có quyền truy cập trang TKB IC3!");
+    return <Navigate to="/" replace />;
+  }
+
   return children;
 };
 
@@ -119,40 +133,123 @@ const MainLayout = ({ children }) => {
 };
 
 const UpdateChecker = () => {
-  const { user } = useAuth();
+  const { user, systemConfig } = useAuth();
   const [showUpdate, setShowUpdate] = useState(false);
   const [downloadLink, setDownloadLink] = useState('');
 
-  useEffect(() => {
-    const checkUpdate = async () => {
-      try {
-        const config = await getSystemConfig();
-        if (config && config.latestVersion && isUpdateRequired(APP_VERSION, config.latestVersion)) {
-          setDownloadLink(config.downloadLink);
-          setShowUpdate(true);
-        }
-      } catch (error) {
-        console.error("Error checking update:", error);
-      }
-    };
-    
-    // Initial check on mount
-    checkUpdate();
+  const [otaState, setOtaState] = useState({
+    active: false,
+    status: 'idle',
+    progress: 0,
+    version: '',
+    notes: '',
+    error: ''
+  });
+  const isUpdatingRef = useRef(false);
+  const dismissedSessionOtaRef = useRef('');
+  const latestConfigRef = useRef(systemConfig);
+  latestConfigRef.current = systemConfig;
 
-    // Fallback for Web browser visibility change
+  const startOtaInstall = useCallback(async (config, mode, targetBuildId) => {
+    if (isUpdatingRef.current) return;
+    isUpdatingRef.current = true;
+
+    if (mode === 'web_reload') {
+      markWebOtaSeen(targetBuildId);
+      setOtaState({
+        active: true,
+        status: 'reloading',
+        progress: 100,
+        version: config.otaVersion || '',
+        notes: config.otaNotes || '',
+        error: ''
+      });
+      setTimeout(() => {
+        window.location.reload();
+      }, 1200);
+      return;
+    }
+
+    setOtaState({
+      active: true,
+      status: 'downloading',
+      progress: 0,
+      version: config.otaVersion || '',
+      notes: config.otaNotes || '',
+      error: ''
+    });
+
+    try {
+      await performInAppOtaUpdate(config, (percent) => {
+        setOtaState((prev) => ({
+          ...prev,
+          progress: percent
+        }));
+      });
+    } catch (err) {
+      isUpdatingRef.current = false;
+      setOtaState((prev) => ({
+        ...prev,
+        status: 'error',
+        error: err?.message || 'Không thể tải gói cập nhật. Vui lòng kiểm tra kết nối mạng.'
+      }));
+    }
+  }, []);
+
+  const evaluateConfig = useCallback(
+    async (incomingConfig) => {
+      try {
+        const config = incomingConfig || (await getSystemConfig());
+        if (!config) return;
+
+        const bundleStatus = await getInstalledBundleStatus();
+        const nativeVersion = bundleStatus.builtinVersion || APP_VERSION;
+
+        // APK fallback prompt applies only to native Android builds (never iPhone Safari PWA / Web)
+        if (
+          Capacitor.isNativePlatform() &&
+          config.latestVersion &&
+          isUpdateRequired(nativeVersion, config.latestVersion)
+        ) {
+          setDownloadLink(config.downloadLink || '');
+          setShowUpdate(true);
+          return;
+        }
+        setShowUpdate(false);
+
+        const otaDecision = shouldApplyOtaUpdate(config, bundleStatus);
+        if (!otaDecision.needed) return;
+        if (dismissedSessionOtaRef.current === otaDecision.targetBuildId) return;
+
+        await startOtaInstall(config, otaDecision.mode, otaDecision.targetBuildId);
+      } catch (error) {
+        console.error('Error checking update:', error);
+      }
+    },
+    [startOtaInstall]
+  );
+
+  useEffect(() => {
+    evaluateConfig(systemConfig);
+  }, [systemConfig, user, evaluateConfig]);
+
+  useEffect(() => {
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        checkUpdate();
+        evaluateConfig();
       }
     };
+    const handlePageShow = () => {
+      evaluateConfig();
+    };
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('pageshow', handlePageShow);
 
-    // Capacitor listener for mobile app resume
     let appStateListener;
     const setupListener = async () => {
       appStateListener = await CapacitorApp.addListener('appStateChange', ({ isActive }) => {
         if (isActive) {
-          checkUpdate();
+          evaluateConfig();
         }
       });
     };
@@ -160,11 +257,127 @@ const UpdateChecker = () => {
 
     return () => {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('pageshow', handlePageShow);
       if (appStateListener) {
         appStateListener.remove();
       }
     };
-  }, [user]);
+  }, [evaluateConfig]);
+
+  if (otaState.active) {
+    const isError = otaState.status === 'error';
+    return (
+      <div className="modal-overlay" style={{ zIndex: 10000 }}>
+        <div
+          className="modal-content"
+          style={{
+            maxWidth: '390px',
+            textAlign: 'center',
+            padding: '28px 24px',
+            borderRadius: '18px'
+          }}
+        >
+          <div
+            style={{
+              width: '52px',
+              height: '52px',
+              margin: '0 auto 14px',
+              borderRadius: '14px',
+              background: isError ? 'rgba(239, 68, 68, 0.12)' : 'rgba(37, 99, 235, 0.12)',
+              color: isError ? '#ef4444' : '#2563eb',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}
+          >
+            <RefreshCw size={24} className={!isError ? 'animate-spin' : ''} />
+          </div>
+
+          <h3 style={{ margin: '0 0 6px', fontSize: '1.12rem', fontWeight: 700, color: 'var(--text-color)' }}>
+            {isError
+              ? 'Cập nhật bị gián đoạn'
+              : otaState.status === 'reloading'
+                ? 'Đang áp dụng bản mới...'
+                : 'Đang tự động cập nhật'}
+          </h3>
+
+          {otaState.version && (
+            <div style={{ fontSize: '0.8rem', fontWeight: 700, color: '#2563eb', marginBottom: '10px' }}>
+              Phiên bản {otaState.version}
+            </div>
+          )}
+
+          {otaState.notes && !isError && (
+            <p className="text-muted" style={{ fontSize: '0.84rem', marginBottom: '14px' }}>
+              {otaState.notes}
+            </p>
+          )}
+
+          {isError ? (
+            <>
+              <p className="text-muted" style={{ fontSize: '0.85rem', marginBottom: '18px' }}>
+                {otaState.error}
+              </p>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <Button
+                  variant="secondary"
+                  fullWidth
+                  onClick={() => {
+                    const targetId =
+                      latestConfigRef.current?.otaBuildId || latestConfigRef.current?.otaVersion || '';
+                    dismissedSessionOtaRef.current = targetId;
+                    setOtaState((prev) => ({ ...prev, active: false }));
+                  }}
+                >
+                  Để sau
+                </Button>
+                <Button
+                  fullWidth
+                  onClick={() => {
+                    const cfg = latestConfigRef.current;
+                    if (cfg) {
+                      startOtaInstall(cfg, 'native_ota', cfg.otaBuildId || cfg.otaVersion || '');
+                    }
+                  }}
+                >
+                  Thử lại
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div
+                style={{
+                  width: '100%',
+                  height: '8px',
+                  borderRadius: '999px',
+                  background: 'rgba(148, 163, 184, 0.25)',
+                  overflow: 'hidden',
+                  marginBottom: '8px'
+                }}
+              >
+                <div
+                  style={{
+                    width: `${Math.max(8, otaState.progress)}%`,
+                    height: '100%',
+                    borderRadius: '999px',
+                    background: 'linear-gradient(90deg, #2563eb, #3b82f6)',
+                    transition: 'width 0.25s ease'
+                  }}
+                />
+              </div>
+              <div style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '8px' }}>
+                {otaState.progress}%
+              </div>
+              <p className="text-muted" style={{ fontSize: '0.76rem', margin: 0 }}>
+                Cập nhật trực tiếp trong ứng dụng, không cần tải file APK.
+              </p>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   if (!showUpdate) return null;
 
@@ -190,11 +403,11 @@ const UpdateChecker = () => {
         >
           <X size={24} />
         </button>
-        <h3 style={{ color: 'var(--danger)', marginBottom: '16px', fontSize: '1.25rem', fontWeight: 700 }}>Đã có phiên bản mới!</h3>
-        <p className="text-muted mb-4">Phiên bản hiện tại của bạn đã cũ, vui lòng cập nhật lên phiên bản mới nhất để tiếp tục sử dụng.</p>
+        <h3 style={{ color: 'var(--danger)', marginBottom: '16px', fontSize: '1.25rem', fontWeight: 700 }}>Cần cài đặt bản APK mới!</h3>
+        <p className="text-muted mb-4">Phiên bản lõi ứng dụng trên máy đã cũ, vui lòng tải bản cài đặt mới nhất để tiếp tục sử dụng.</p>
         <div className="flex-col gap-3">
           <a href={downloadLink} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
-            <Button fullWidth>Tải xuống bản cập nhật</Button>
+            <Button fullWidth>Tải xuống bản cài đặt APK</Button>
           </a>
           {user?.role?.includes('vip-admin') && (
             <Button variant="secondary" fullWidth onClick={() => setShowUpdate(false)}>
@@ -267,6 +480,7 @@ function AppRoutes() {
         <Route path="/student-list" element={<ProtectedRoute><MainLayout><StudentList /></MainLayout></ProtectedRoute>} />
         <Route path="/extra-class-student-list" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi', 'giaovien']}><MainLayout><ExtraClassStudentList /></MainLayout></ProtectedRoute>} />
         <Route path="/linked-class-student-list" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi', 'giaovien']}><MainLayout><LinkedClassStudentList /></MainLayout></ProtectedRoute>} />
+        <Route path="/ic3-schedule" element={<ProtectedRoute><MainLayout><Ic3Schedule /></MainLayout></ProtectedRoute>} />
         <Route path="/extra-class-tracking" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi']}><MainLayout><ExtraClassTracking /></MainLayout></ProtectedRoute>} />
         <Route path="/extra-class-schedule" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi', 'giaovien']}><MainLayout><ExtraClassSchedule /></MainLayout></ProtectedRoute>} />
         <Route path="/class-sanitation" element={<ProtectedRoute allowedRoles={['admin', 'vip-admin', 'giamthi']}><MainLayout><ClassSanitation /></MainLayout></ProtectedRoute>} />
