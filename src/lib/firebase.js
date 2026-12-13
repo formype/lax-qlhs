@@ -2562,6 +2562,7 @@ const DEFAULT_SYSTEM_CONFIG = {
   otaVersion: '',
   otaBuildId: '',
   otaBundleUrl: '',
+  otaChecksum: '',
   otaNotes: '',
   otaRequestedAt: 0,
   otaRequestedBy: '',

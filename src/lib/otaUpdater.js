@@ -186,6 +186,41 @@ export const getFailedOtaBuildId = () => {
   }
 };
 
+const computeArrayBufferSha256Hex = async (buffer) => {
+  const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+};
+
+const resolveOtaChecksum = async (config, downloadUrl) => {
+  const provided = String(config?.otaChecksum || '').trim().toLowerCase();
+  if (/^[0-9a-f]{64}$/.test(provided)) {
+    return provided;
+  }
+
+  // Try manifest.json next to bundle.zip
+  try {
+    const baseBundle = String(config?.otaBundleUrl || '').trim();
+    const manifestCandidate = baseBundle.endsWith('/bundle.zip')
+      ? baseBundle.replace(/\/bundle\.zip(?:\?.*)?$/i, '/manifest.json')
+      : OTA_DEFAULT_MANIFEST_URL;
+    const manifest = await fetchServerOtaManifest(manifestCandidate);
+    if (/^[0-9a-f]{64}$/i.test(manifest.sha256)) {
+      return manifest.sha256.toLowerCase();
+    }
+  } catch {
+    // fallback below
+  }
+
+  // Fallback for custom .zip URLs: compute SHA-256 directly via Web Crypto
+  const res = await fetch(downloadUrl, { cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`Không thể tải gói cập nhật (HTTP ${res.status})`);
+  }
+  const buf = await res.arrayBuffer();
+  return await computeArrayBufferSha256Hex(buf);
+};
+
 export const performInAppOtaUpdate = async (config, onProgress) => {
   if (!Capacitor.isNativePlatform()) {
     window.location.reload();
@@ -206,9 +241,12 @@ export const performInAppOtaUpdate = async (config, onProgress) => {
 
     if (typeof onProgress === 'function') onProgress(5);
 
+    const checksum = await resolveOtaChecksum(config, downloadUrl);
+
     const bundle = await CapacitorUpdater.download({
       url: downloadUrl,
-      version: targetBuildId
+      version: targetBuildId,
+      checksum
     });
 
     if (!bundle?.id) {

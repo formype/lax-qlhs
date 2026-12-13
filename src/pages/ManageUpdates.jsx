@@ -46,6 +46,7 @@ export function ManageUpdates() {
     otaVersion: APP_VERSION,
     otaBuildId: '',
     otaBundleUrl: OTA_DEFAULT_BUNDLE_URL,
+    otaChecksum: '',
     otaNotes: '',
     minNativeVersion: APP_VERSION,
     otaRequestedAt: 0,
@@ -79,6 +80,7 @@ export function ManageUpdates() {
       otaVersion: config.otaVersion || APP_VERSION,
       otaBuildId: config.otaBuildId || '',
       otaBundleUrl: config.otaBundleUrl || OTA_DEFAULT_BUNDLE_URL,
+      otaChecksum: config.otaChecksum || '',
       otaNotes: config.otaNotes || '',
       minNativeVersion: config.minNativeVersion || APP_VERSION,
       otaRequestedAt: Number(config.otaRequestedAt) || 0,
@@ -103,7 +105,8 @@ export function ManageUpdates() {
           ...prev,
           otaVersion: manifest.version || prev.otaVersion,
           otaBuildId: manifest.buildId || prev.otaBuildId,
-          otaBundleUrl: manifest.bundleUrl || prev.otaBundleUrl
+          otaBundleUrl: manifest.bundleUrl || prev.otaBundleUrl,
+          otaChecksum: manifest.sha256 || prev.otaChecksum
         }));
       }
     } catch {
@@ -120,7 +123,8 @@ export function ManageUpdates() {
         ...prev,
         otaVersion: manifest.version || prev.otaVersion,
         otaBuildId: manifest.buildId || `${manifest.version}-${Date.now()}`,
-        otaBundleUrl: manifest.bundleUrl || OTA_DEFAULT_BUNDLE_URL
+        otaBundleUrl: manifest.bundleUrl || OTA_DEFAULT_BUNDLE_URL,
+        otaChecksum: manifest.sha256 || ''
       }));
     } catch (err) {
       alert(`Không thể lấy thông tin từ server OTA: ${err.message}`);
@@ -143,11 +147,22 @@ export function ManageUpdates() {
         : `${cleanVersion}-${Date.now().toString(36)}`;
 
     setSavingOta(true);
+    let resolvedChecksum = String(otaForm.otaChecksum || '').trim().toLowerCase();
+    if (!resolvedChecksum && cleanUrl.includes('/ota/bundle.zip')) {
+      try {
+        const manifest = await fetchServerOtaManifest(OTA_DEFAULT_MANIFEST_URL);
+        if (manifest.sha256) resolvedChecksum = manifest.sha256.toLowerCase();
+      } catch {
+        // Fallback checksum computation runs on device
+      }
+    }
+
     const payload = {
       otaEnabled: true,
       otaVersion: cleanVersion,
       otaBuildId: releaseBuildId,
       otaBundleUrl: cleanUrl,
+      otaChecksum: resolvedChecksum,
       otaNotes: otaForm.otaNotes.trim(),
       minNativeVersion: otaForm.minNativeVersion.trim() || APP_VERSION,
       otaRequestedAt: Date.now(),
