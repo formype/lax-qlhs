@@ -10,13 +10,12 @@ import {
   Link as LinkIcon,
   Zap,
   CheckCircle2,
-  PauseCircle,
   Smartphone,
   DownloadCloud
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { getSystemConfig, updateSystemConfig } from '../lib/firebase';
-import { APP_VERSION } from '../config';
+import { APP_VERSION, compareVersions } from '../config';
 import {
   OTA_DEFAULT_BUNDLE_URL,
   OTA_DEFAULT_MANIFEST_URL,
@@ -41,8 +40,9 @@ export function ManageUpdates() {
 
   const [serverManifest, setServerManifest] = useState(null);
 
+  const [publishedVersion, setPublishedVersion] = useState('');
+
   const [otaForm, setOtaForm] = useState({
-    otaEnabled: false,
     otaVersion: APP_VERSION,
     otaBuildId: '',
     otaBundleUrl: OTA_DEFAULT_BUNDLE_URL,
@@ -74,8 +74,8 @@ export function ManageUpdates() {
     ]);
 
     setDeviceStatus(status);
+    setPublishedVersion(config.otaVersion || '');
     setOtaForm({
-      otaEnabled: Boolean(config.otaEnabled),
       otaVersion: config.otaVersion || APP_VERSION,
       otaBuildId: config.otaBuildId || '',
       otaBundleUrl: config.otaBundleUrl || OTA_DEFAULT_BUNDLE_URL,
@@ -90,6 +90,25 @@ export function ManageUpdates() {
       downloadLink: config.downloadLink || ''
     });
     setLoading(false);
+
+    // Tự động kiểm tra gói mới nhất trên Server để admin chỉ cần bấm 1 nút phát hành
+    try {
+      const manifest = await fetchServerOtaManifest(OTA_DEFAULT_MANIFEST_URL);
+      setServerManifest(manifest);
+      const isNewerOnServer =
+        !config.otaVersion ||
+        compareVersions(config.otaVersion, manifest.version) < 0;
+      if (isNewerOnServer) {
+        setOtaForm((prev) => ({
+          ...prev,
+          otaVersion: manifest.version || prev.otaVersion,
+          otaBuildId: manifest.buildId || prev.otaBuildId,
+          otaBundleUrl: manifest.bundleUrl || prev.otaBundleUrl
+        }));
+      }
+    } catch {
+      // Bỏ qua nếu đang offline hoặc server chưa deploy /ota/manifest.json
+    }
   };
 
   const handleFetchServerManifest = async () => {
@@ -139,21 +158,11 @@ export function ManageUpdates() {
     setSavingOta(false);
 
     if (res.success) {
+      setPublishedVersion(cleanVersion);
       setOtaForm((prev) => ({ ...prev, ...payload }));
-      alert('Đã phát lệnh tự động cập nhật In-App tới toàn bộ thiết bị!');
+      alert('Đã phát lệnh tự động cập nhật In-App! Mọi thiết bị bản cũ sẽ tự cập nhật khi mở app.');
     } else {
       alert('Phát hành thất bại: ' + res.error);
-    }
-  };
-
-  const handleDisableOta = async () => {
-    setSavingOta(true);
-    const res = await updateSystemConfig({ otaEnabled: false });
-    setSavingOta(false);
-    if (res.success) {
-      setOtaForm((prev) => ({ ...prev, otaEnabled: false }));
-    } else {
-      alert('Không thể tắt: ' + res.error);
     }
   };
 
@@ -215,12 +224,12 @@ export function ManageUpdates() {
                       borderRadius: '999px',
                       fontSize: '0.76rem',
                       fontWeight: 700,
-                      background: otaForm.otaEnabled ? 'rgba(16, 185, 129, 0.14)' : 'rgba(148, 163, 184, 0.16)',
-                      color: otaForm.otaEnabled ? '#059669' : 'var(--text-muted)'
+                      background: publishedVersion ? 'rgba(16, 185, 129, 0.14)' : 'rgba(148, 163, 184, 0.16)',
+                      color: publishedVersion ? '#059669' : 'var(--text-muted)'
                     }}
                   >
                     <CheckCircle2 size={14} />
-                    {otaForm.otaEnabled ? `Đang bật OTA (${otaForm.otaVersion})` : 'Chưa kích hoạt OTA'}
+                    {publishedVersion ? `Bản phát hành mới nhất: v${publishedVersion}` : 'Chưa phát hành bản OTA nào'}
                   </span>
                 </div>
               </CardBody>
@@ -333,21 +342,10 @@ export function ManageUpdates() {
                   </p>
                 )}
 
-                <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-                  <div style={{ flex: 1, minWidth: '220px' }}>
-                    <Button onClick={handlePublishOta} disabled={savingOta} fullWidth>
-                      <Zap size={17} className="mr-2" />
-                      {savingOta ? 'Đang phát hành...' : 'Yêu cầu tất cả cập nhật In-App'}
-                    </Button>
-                  </div>
-
-                  {otaForm.otaEnabled && (
-                    <Button variant="outline" onClick={handleDisableOta} disabled={savingOta}>
-                      <PauseCircle size={17} className="mr-1" />
-                      Tạm tắt OTA
-                    </Button>
-                  )}
-                </div>
+                <Button onClick={handlePublishOta} disabled={savingOta} fullWidth>
+                  <Zap size={17} className="mr-2" />
+                  {savingOta ? 'Đang phát hành...' : 'Yêu cầu tất cả cập nhật In-App'}
+                </Button>
               </CardBody>
             </Card>
 

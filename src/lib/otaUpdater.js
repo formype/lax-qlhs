@@ -94,8 +94,8 @@ export const getInstalledBundleStatus = async () => {
 };
 
 export const shouldApplyOtaUpdate = (config, status) => {
-  if (!config?.otaEnabled || !config?.otaBundleUrl || !config?.otaVersion) {
-    return { needed: false, reason: 'disabled' };
+  if (!config?.otaBundleUrl || !config?.otaVersion) {
+    return { needed: false, reason: 'no_ota_release' };
   }
 
   const targetVersion = String(config.otaVersion).trim();
