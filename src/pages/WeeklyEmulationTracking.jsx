@@ -23,7 +23,11 @@ import {
   fetchStudents,
   fetchAttendanceByDateRange,
   fetchWeeklyEmulation,
-  getAbsentPPenalty
+  getAbsentPPenalty,
+  isStudentDroppedOut,
+  buildStudentLookup,
+  getStudentFromLookup,
+  isViolationFromDroppedOutStudent
 } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import './WeeklyEmulation.css';
@@ -75,14 +79,8 @@ export function WeeklyEmulationTracking() {
   // Detail Modal
   const [detailClass, setDetailClass] = useState(null);
 
-  // Map studentId -> student data for quick lookup of hoten, mahs
-  const studentMap = useMemo(() => {
-    const map = {};
-    (students || []).forEach(s => {
-      map[s.id] = s;
-    });
-    return map;
-  }, [students]);
+  // Map studentId / mahs / (hoten+tenlop) -> student data for quick lookup & dropout filtering
+  const studentLookup = useMemo(() => buildStudentLookup(students), [students]);
 
   // Helper: Get date range and calendar info for a given week
   const getWeekInfo = (weekNum, sData) => {
@@ -129,7 +127,7 @@ export function WeeklyEmulationTracking() {
           fetchClasses(),
           fetchSystemSettings(),
           fetchAllViolations(),
-          fetchStudents()
+          fetchStudents({}, true)
         ]);
 
         setClasses(cData || []);
@@ -317,8 +315,10 @@ export function WeeklyEmulationTracking() {
       const hocTapScore = excelItem ? excelItem.totalHocTap : 0;
       const hasExcel = !!excelItem;
 
-      // 2. Kỷ luật (50đ - các lỗi vi phạm trong tuần + chuyên cần vắng)
-      const classViolations = weekViolations.filter(v => v.tenlop === clsName);
+      // 2. Kỷ luật (50đ - các lỗi vi phạm trong tuần + chuyên cần vắng, bỏ qua HS đã nghỉ bỏ học)
+      const classViolations = weekViolations.filter(
+        v => v.tenlop === clsName && !isViolationFromDroppedOutStudent(v, studentLookup)
+      );
       let totalViolationDeduction = 0;
       const violationDetails = classViolations.map(v => {
         const pInfo = getViolationPenaltyInfo(v);
@@ -348,10 +348,12 @@ export function WeeklyEmulationTracking() {
       classAttendanceDocs.forEach(att => {
         if (att.records && typeof att.records === 'object') {
           Object.keys(att.records).forEach(studentId => {
+            const st = getStudentFromLookup(studentId, studentLookup);
+            if (isStudentDroppedOut(st)) return;
+
             const status = att.records[studentId];
             if (status === 'absent_kp') {
               totalAttendanceDeduction += 2;
-              const st = studentMap[studentId];
               attendanceDetails.push({
                 id: `${att.id}_${studentId}`,
                 studentId,
@@ -369,7 +371,6 @@ export function WeeklyEmulationTracking() {
               const penalty = getAbsentPPenalty(rawReason);
 
               totalAttendanceDeduction += penalty;
-              const st = studentMap[studentId];
               attendanceDetails.push({
                 id: `${att.id}_${studentId}`,
                 studentId,
@@ -438,7 +439,7 @@ export function WeeklyEmulationTracking() {
     });
 
     return list;
-  }, [frozenResults, classes, excelData, weekViolations, customPenalties, sanitationDeductions, weekAttendance, studentMap]);
+  }, [frozenResults, classes, excelData, weekViolations, customPenalties, sanitationDeductions, weekAttendance, studentLookup]);
 
   // Filtered by selected grade tab
   const filteredResults = useMemo(() => {

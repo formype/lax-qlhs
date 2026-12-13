@@ -35,7 +35,11 @@ import {
   saveWeeklyEmulation,
   fetchWeeklyEmulation,
   deleteWeeklyEmulation,
-  getAbsentPPenalty
+  getAbsentPPenalty,
+  isStudentDroppedOut,
+  buildStudentLookup,
+  getStudentFromLookup,
+  isViolationFromDroppedOutStudent
 } from '../lib/firebase';
 import { useAuth } from '../contexts/AuthContext';
 import ExcelJS from 'exceljs';
@@ -105,14 +109,8 @@ export function WeeklyEmulation() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
-  // Map studentId -> student data for quick lookup of hoten, mahs
-  const studentMap = useMemo(() => {
-    const map = {};
-    (students || []).forEach(s => {
-      map[s.id] = s;
-    });
-    return map;
-  }, [students]);
+  // Map studentId / mahs / (hoten+tenlop) -> student data for quick lookup & dropout filtering
+  const studentLookup = useMemo(() => buildStudentLookup(students), [students]);
 
   // Helper: Get date range and calendar info for a given week
   const getWeekInfo = (weekNum, sData) => {
@@ -162,7 +160,7 @@ export function WeeklyEmulation() {
           fetchClasses(),
           fetchSystemSettings(),
           fetchAllViolations(),
-          fetchStudents()
+          fetchStudents({}, true)
         ]);
 
         setClasses(cData || []);
@@ -334,13 +332,14 @@ export function WeeklyEmulation() {
     return { isStandard: false, penalty: 0, needsInput: true };
   };
 
-  // Find all unlisted violations that require confirmation/input
+  // Find all unlisted violations (excluding dropped-out students) that require confirmation/input
   const unlistedViolations = useMemo(() => {
     return weekViolations.filter(v => {
+      if (isViolationFromDroppedOutStudent(v, studentLookup)) return false;
       const info = getViolationPenaltyInfo(v);
       return !info.isStandard;
     });
-  }, [weekViolations, customPenalties]);
+  }, [weekViolations, customPenalties, studentLookup]);
 
   // Parse Excel file helper
   const handleFileUpload = async (e) => {
@@ -457,8 +456,10 @@ export function WeeklyEmulation() {
       const hocTapScore = excelItem ? excelItem.totalHocTap : 0;
       const hasExcel = !!excelItem;
 
-      // 2. Kỷ luật (50đ - các lỗi vi phạm trong tuần + chuyên cần vắng)
-      const classViolations = weekViolations.filter(v => v.tenlop === clsName);
+      // 2. Kỷ luật (50đ - các lỗi vi phạm trong tuần + chuyên cần vắng, bỏ qua HS đã nghỉ bỏ học)
+      const classViolations = weekViolations.filter(
+        v => v.tenlop === clsName && !isViolationFromDroppedOutStudent(v, studentLookup)
+      );
       let totalViolationDeduction = 0;
       const violationDetails = classViolations.map(v => {
         const pInfo = getViolationPenaltyInfo(v);
@@ -488,11 +489,13 @@ export function WeeklyEmulation() {
       classAttendanceDocs.forEach(att => {
         if (att.records && typeof att.records === 'object') {
           Object.keys(att.records).forEach(studentId => {
+            const st = getStudentFromLookup(studentId, studentLookup);
+            if (isStudentDroppedOut(st)) return;
+
             const status = att.records[studentId];
             if (status === 'absent_kp') {
               // Vắng không phép: trừ 2 điểm mỗi lượt
               totalAttendanceDeduction += 2;
-              const st = studentMap[studentId];
               attendanceDetails.push({
                 id: `${att.id}_${studentId}`,
                 studentId,
@@ -515,7 +518,6 @@ export function WeeklyEmulation() {
               const penalty = getAbsentPPenalty(rawReason);
 
               totalAttendanceDeduction += penalty;
-              const st = studentMap[studentId];
               attendanceDetails.push({
                 id: `${att.id}_${studentId}`,
                 studentId,
@@ -585,7 +587,7 @@ export function WeeklyEmulation() {
     });
 
     return list;
-  }, [frozenResults, classes, excelData, weekViolations, customPenalties, sanitationDeductions, weekAttendance, studentMap]);
+  }, [frozenResults, classes, excelData, weekViolations, customPenalties, sanitationDeductions, weekAttendance, studentLookup]);
 
   // Filtered by selected grade tab
   const filteredResults = useMemo(() => {
@@ -670,13 +672,29 @@ export function WeeklyEmulation() {
     try {
       const res = await deleteWeeklyEmulation(selectedWeek);
       if (res.success) {
+        const weekInfo = getWeekInfo(selectedWeek, settings);
+        const startDateStr = weekInfo ? weekInfo.startDateStr : '2026-09-07';
+        const endDateStr = weekInfo ? weekInfo.endDateStr : '2027-06-30';
+        const [freshStudents, freshViolations, freshAttendance, freshSanitation] = await Promise.all([
+          fetchStudents({}, true),
+          fetchAllViolations(),
+          fetchAttendanceByDateRange(startDateStr, endDateStr),
+          fetchClassSanitationByWeek(selectedWeek)
+        ]);
+
+        setStudents(freshStudents || []);
+        setAllViolations(freshViolations || []);
+        setWeekAttendance(freshAttendance || []);
+        setSanitationDeductions(freshSanitation || []);
+
         setExcelData({});
         setExcelFileName('');
         setCustomPenalties({});
         setIsUnlistedConfirmed(false);
         setFrozenResults(null);
         setFrozenMeta(null);
-        showToast(`Đã xóa kết quả thi đua ${selectedWeekLabel} thành công!`);
+        setDetailClass(null);
+        showToast(`Đã xóa và tự động tính lại điểm (bỏ qua HS nghỉ bỏ học) cho ${selectedWeekLabel}!`);
       } else {
         alert("Lỗi khi xóa kết quả thi đua: " + res.error);
       }

@@ -1487,6 +1487,54 @@ export const isStudentDroppedOut = (student) => {
   );
 };
 
+const normalizeEmulationText = (val) =>
+  String(val || '').normalize('NFC').replace(/\s+/g, ' ').trim().toLowerCase();
+
+const normalizeEmulationClass = (val) =>
+  normalizeEmulationText(val).replace(/-/g, '/');
+
+export const buildStudentLookup = (students = []) => {
+  const studentById = {};
+  const studentByCode = {};
+  const droppedOutNameClassSet = new Set();
+
+  (students || []).forEach((s) => {
+    if (!s) return;
+    if (s.id) studentById[s.id] = s;
+    const codeKey = String(s.mahs || '').trim().toUpperCase();
+    if (codeKey) studentByCode[codeKey] = s;
+
+    if (isStudentDroppedOut(s)) {
+      const nameKey = `${normalizeEmulationText(s.hoten)}|${normalizeEmulationClass(s.tenlop)}`;
+      droppedOutNameClassSet.add(nameKey);
+    }
+  });
+
+  return { studentById, studentByCode, droppedOutNameClassSet };
+};
+
+export const getStudentFromLookup = (studentIdOrCode, lookup) => {
+  if (!studentIdOrCode || !lookup) return null;
+  if (lookup.studentById?.[studentIdOrCode]) {
+    return lookup.studentById[studentIdOrCode];
+  }
+  const codeKey = String(studentIdOrCode).trim().toUpperCase();
+  return lookup.studentByCode?.[codeKey] || null;
+};
+
+export const isViolationFromDroppedOutStudent = (violation, lookup) => {
+  if (!violation || !lookup) return false;
+  if (violation.studentId && lookup.studentById?.[violation.studentId]) {
+    return isStudentDroppedOut(lookup.studentById[violation.studentId]);
+  }
+  const codeKey = String(violation.mahs || '').trim().toUpperCase();
+  if (codeKey && lookup.studentByCode?.[codeKey]) {
+    return isStudentDroppedOut(lookup.studentByCode[codeKey]);
+  }
+  const nameKey = `${normalizeEmulationText(violation.hoten)}|${normalizeEmulationClass(violation.tenlop)}`;
+  return Boolean(lookup.droppedOutNameClassSet?.has(nameKey));
+};
+
 const isStudentIdDroppedOut = async (studentId) => {
   if (!studentId) return false;
   try {
