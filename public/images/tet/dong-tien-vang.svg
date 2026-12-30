@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" shape-rendering="geometricPrecision">
+  <defs>
+    <!-- Pure 9999 gold outer mirror rim bevel (rich warm 24K bullion gold) -->
+    <linearGradient id="rim9999" x1="10%" y1="6%" x2="90%" y2="94%">
+      <stop offset="0%" stop-color="#fff9b8" />
+      <stop offset="18%" stop-color="#ffe44d" />
+      <stop offset="38%" stop-color="#ffbe00" />
+      <stop offset="56%" stop-color="#c47800" />
+      <stop offset="76%" stop-color="#ffd91a" />
+      <stop offset="92%" stop-color="#ffa800" />
+      <stop offset="100%" stop-color="#a66000" />
+    </linearGradient>
+
+    <!-- Main 9999 pure gold face — luminous, intensely saturated, mirror-bright -->
+    <radialGradient id="face9999" cx="32%" cy="26%" r="74%">
+      <stop offset="0%" stop-color="#fffbd1" />
+      <stop offset="20%" stop-color="#ffec52" />
+      <stop offset="46%" stop-color="#ffd000" />
+      <stop offset="74%" stop-color="#f2a200" />
+      <stop offset="100%" stop-color="#c77700" />
+    </radialGradient>
+
+    <!-- Secondary crisp ring bevel gradient -->
+    <linearGradient id="innerRim9999" x1="88%" y1="12%" x2="12%" y2="88%">
+      <stop offset="0%" stop-color="#b86b00" />
+      <stop offset="32%" stop-color="#ffca00" />
+      <stop offset="68%" stop-color="#ffef70" />
+      <stop offset="100%" stop-color="#fffbe0" />
+    </linearGradient>
+
+    <!-- Raised relief 9999 gold for sculpted square collar & ornaments -->
+    <linearGradient id="relief9999" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fffde0" />
+      <stop offset="40%" stop-color="#ffe438" />
+      <stop offset="78%" stop-color="#ffaf00" />
+      <stop offset="100%" stop-color="#b86800" />
+    </linearGradient>
+
+    <!-- Razor-clean diagonal mirror sheen -->
+    <linearGradient id="mirrorSheen" x1="8%" y1="0%" x2="92%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.72" />
+      <stop offset="18%" stop-color="#fff8b0" stop-opacity="0.34" />
+      <stop offset="31%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="58%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="68%" stop-color="#fff8c4" stop-opacity="0.28" />
+      <stop offset="77%" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0" />
+    </linearGradient>
+
+    <!-- Reusable crisp bold 5-petal mai blossom emblem -->
+    <g id="mai9999">
+      <circle cx="0" cy="-7.2" r="5" fill="url(#relief9999)" stroke="#9e5900" stroke-width="1.6" />
+      <circle cx="6.85" cy="-2.22" r="5" fill="url(#relief9999)" stroke="#9e5900" stroke-width="1.6" />
+      <circle cx="4.23" cy="5.82" r="5" fill="url(#relief9999)" stroke="#9e5900" stroke-width="1.6" />
+      <circle cx="-4.23" cy="5.82" r="5" fill="url(#relief9999)" stroke="#9e5900" stroke-width="1.6" />
+      <circle cx="-6.85" cy="-2.22" r="5" fill="url(#relief9999)" stroke="#9e5900" stroke-width="1.6" />
+      <circle cx="0" cy="0" r="3.4" fill="#c77200" stroke="#fff9c4" stroke-width="1.6" />
+    </g>
+  </defs>
+
+  <!-- 1. Pure vector outer coin body with razor-sharp transparent square center hole (fill-rule evenodd, NO mask blur!) -->
+  <path
+    fill-rule="evenodd"
+    fill="url(#rim9999)"
+    d="M128,6 A122,122 0 1,0 128,250 A122,122 0 1,0 128,6 Z
+       M94,94 L162,94 L162,162 L94,162 Z"
+  />
+
+  <!-- 2. Crisp dark-gold outer rim edge line for unmistakable circular definition -->
+  <circle cx="128" cy="128" r="120.5" fill="none" stroke="#995700" stroke-width="3" />
+
+  <!-- 3. Recessed luminous 9999 bullion face with clean hole cutout -->
+  <path
+    fill-rule="evenodd"
+    fill="url(#face9999)"
+    d="M128,24 A104,104 0 1,0 128,232 A104,104 0 1,0 128,24 Z
+       M94,94 L162,94 L162,162 L94,162 Z"
+  />
+
+  <!-- 4. Bold crisp double circular milled rim rings -->
+  <circle cx="128" cy="128" r="106" fill="none" stroke="#a66000" stroke-width="3.2" />
+  <circle cx="128" cy="128" r="103" fill="none" stroke="#fff7ad" stroke-width="2.6" opacity="0.92" />
+  <circle cx="128" cy="128" r="113" fill="none" stroke="url(#innerRim9999)" stroke-width="3" opacity="0.88" />
+
+  <!-- 5. Four bold embossed Hoa Mai emblems positioned symmetrically at cardinal axes -->
+  <use href="#mai9999" transform="translate(128 54) scale(1.18)" />
+  <use href="#mai9999" transform="translate(202 128) scale(1.18)" />
+  <use href="#mai9999" transform="translate(128 202) scale(1.18)" />
+  <use href="#mai9999" transform="translate(54 128) scale(1.18)" />
+
+  <!-- 6. Four crisp diagonal mirror-gold studs (clean at tiny mobile sizes, zero fuzziness) -->
+  <circle cx="180" cy="76" r="5.2" fill="url(#relief9999)" stroke="#9e5900" stroke-width="1.8" />
+  <circle cx="180" cy="180" r="5.2" fill="url(#relief9999)" stroke="#9e5900" stroke-width="1.8" />
+  <circle cx="76" cy="180" r="5.2" fill="url(#relief9999)" stroke="#9e5900" stroke-width="1.8" />
+  <circle cx="76" cy="76" r="5.2" fill="url(#relief9999)" stroke="#9e5900" stroke-width="1.8" />
+
+  <!-- 7. Bold sculpted raised square gold collar framing the crisp transparent hole -->
+  <rect x="83" y="83" width="90" height="90" rx="6" ry="6" fill="none" stroke="url(#relief9999)" stroke-width="9" />
+  <rect x="78.5" y="78.5" width="99" height="99" rx="7" ry="7" fill="none" stroke="#995700" stroke-width="2.6" />
+  <rect x="88" y="88" width="80" height="80" rx="4" ry="4" fill="none" stroke="#fff7a8" stroke-width="2.4" opacity="0.95" />
+  <rect x="93" y="93" width="70" height="70" rx="2" ry="2" fill="none" stroke="#8c4e00" stroke-width="3" />
+
+  <!-- 8. Pure vector mirror sheen overlay (clipped cleanly via evenodd path, NO mask blur!) -->
+  <path
+    fill-rule="evenodd"
+    fill="url(#mirrorSheen)"
+    d="M128,6 A122,122 0 1,0 128,250 A122,122 0 1,0 128,6 Z
+       M94,94 L162,94 L162,162 L94,162 Z"
+  />
+
+  <!-- 9. Crisp sharp specular arc highlight along top-left rim -->
+  <path
+    d="M36,96 A98,98 0 0,1 102,33"
+    fill="none"
+    stroke="#ffffff"
+    stroke-width="6"
+    stroke-linecap="round"
+    opacity="0.9"
+  />
+  <!-- Secondary crisp bottom-right gold highlight -->
+  <path
+    d="M220,160 A98,98 0 0,1 154,223"
+    fill="none"
+    stroke="#fff9bf"
+    stroke-width="4"
+    stroke-linecap="round"
+    opacity="0.72"
+  />
+</svg>

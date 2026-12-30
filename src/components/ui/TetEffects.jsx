@@ -1,20 +1,20 @@
 import React from 'react';
 
-const LIXI_ENVELOPES = [
-  { id: 1, left: '4%', width: 28, duration: '12s', delay: '-2s', drift: '22px', rotStart: '-16deg', rotEnd: '18deg', opacity: 0.92 },
-  { id: 2, left: '11%', width: 22, duration: '15s', delay: '-7s', drift: '-18px', rotStart: '12deg', rotEnd: '-14deg', opacity: 0.84 },
-  { id: 3, left: '18%', width: 30, duration: '11s', delay: '-4s', drift: '24px', rotStart: '-12deg', rotEnd: '16deg', opacity: 0.94 },
-  { id: 4, left: '26%', width: 24, duration: '16s', delay: '-9s', drift: '-16px', rotStart: '18deg', rotEnd: '-12deg', opacity: 0.85 },
-  { id: 5, left: '34%', width: 27, duration: '13s', delay: '-1s', drift: '18px', rotStart: '-14deg', rotEnd: '14deg', opacity: 0.9 },
-  { id: 6, left: '42%', width: 21, duration: '14.5s', delay: '-6s', drift: '-20px', rotStart: '10deg', rotEnd: '-18deg', opacity: 0.82 },
-  { id: 7, left: '50%', width: 29, duration: '12.2s', delay: '-10s', drift: '16px', rotStart: '-18deg', rotEnd: '12deg', opacity: 0.92 },
-  { id: 8, left: '58%', width: 23, duration: '15.4s', delay: '-3s', drift: '-18px', rotStart: '14deg', rotEnd: '-16deg', opacity: 0.84 },
-  { id: 9, left: '66%', width: 28, duration: '11.6s', delay: '-8s', drift: '20px', rotStart: '-12deg', rotEnd: '18deg', opacity: 0.92 },
-  { id: 10, left: '74%', width: 25, duration: '14.2s', delay: '-5s', drift: '-14px', rotStart: '16deg', rotEnd: '-12deg', opacity: 0.86 },
-  { id: 11, left: '82%', width: 30, duration: '12.8s', delay: '-11s', drift: '18px', rotStart: '-15deg', rotEnd: '15deg', opacity: 0.92 },
-  { id: 12, left: '90%', width: 23, duration: '15.8s', delay: '-2.5s', drift: '-16px', rotStart: '12deg', rotEnd: '-16deg', opacity: 0.84 },
-  { id: 13, left: '95%', width: 26, duration: '13.4s', delay: '-6.5s', drift: '-14px', rotStart: '-10deg', rotEnd: '14deg', opacity: 0.88 },
-  { id: 14, left: '30%', width: 22, duration: '16.5s', delay: '-12s', drift: '14px', rotStart: '15deg', rotEnd: '-15deg', opacity: 0.8 }
+const GOLD_COINS = [
+  { id: 1, left: '4%', size: 28, duration: '12s', delay: '-2s', drift: '22px', rotStart: '0deg', rotMid: '90deg', rotEnd: '180deg', opacity: 0.95 },
+  { id: 2, left: '11%', size: 22, duration: '15s', delay: '-7s', drift: '-18px', rotStart: '25deg', rotMid: '-65deg', rotEnd: '-155deg', opacity: 0.88 },
+  { id: 3, left: '18%', size: 30, duration: '11s', delay: '-4s', drift: '24px', rotStart: '-15deg', rotMid: '75deg', rotEnd: '165deg', opacity: 0.96 },
+  { id: 4, left: '26%', size: 24, duration: '16s', delay: '-9s', drift: '-16px', rotStart: '40deg', rotMid: '-50deg', rotEnd: '-140deg', opacity: 0.9 },
+  { id: 5, left: '34%', size: 26, duration: '13s', delay: '-1s', drift: '18px', rotStart: '10deg', rotMid: '100deg', rotEnd: '190deg', opacity: 0.94 },
+  { id: 6, left: '42%', size: 22, duration: '14.5s', delay: '-6s', drift: '-20px', rotStart: '0deg', rotMid: '-90deg', rotEnd: '-180deg', opacity: 0.86 },
+  { id: 7, left: '50%', size: 28, duration: '12.2s', delay: '-10s', drift: '16px', rotStart: '-20deg', rotMid: '70deg', rotEnd: '160deg', opacity: 0.95 },
+  { id: 8, left: '58%', size: 24, duration: '15.4s', delay: '-3s', drift: '-18px', rotStart: '15deg', rotMid: '-75deg', rotEnd: '-165deg', opacity: 0.9 },
+  { id: 9, left: '66%', size: 28, duration: '11.6s', delay: '-8s', drift: '20px', rotStart: '0deg', rotMid: '95deg', rotEnd: '190deg', opacity: 0.95 },
+  { id: 10, left: '74%', size: 24, duration: '14.2s', delay: '-5s', drift: '-14px', rotStart: '30deg', rotMid: '-60deg', rotEnd: '-150deg', opacity: 0.9 },
+  { id: 11, left: '82%', size: 30, duration: '12.8s', delay: '-11s', drift: '18px', rotStart: '-10deg', rotMid: '85deg', rotEnd: '180deg', opacity: 0.96 },
+  { id: 12, left: '90%', size: 22, duration: '15.8s', delay: '-2.5s', drift: '-16px', rotStart: '20deg', rotMid: '-70deg', rotEnd: '-160deg', opacity: 0.88 },
+  { id: 13, left: '95%', size: 26, duration: '13.4s', delay: '-6.5s', drift: '-14px', rotStart: '-12deg', rotMid: '80deg', rotEnd: '170deg', opacity: 0.92 },
+  { id: 14, left: '30%', size: 22, duration: '16.5s', delay: '-12s', drift: '14px', rotStart: '15deg', rotMid: '-75deg', rotEnd: '-165deg', opacity: 0.86 }
 ];
 
 const GARLAND_SPANS = Array.from({ length: 12 }, (_, idx) => idx * 120);
@@ -128,24 +128,28 @@ export function TetEffects() {
       {/* Warm golden spring bottom horizon mist */}
       <div className="tet-bottom-horizon" aria-hidden="true" />
 
-      {/* Realistic Falling Crimson & Gold Bao Lì Xì Envelopes */}
-      <div className="tet-lixi-layer" aria-hidden="true">
-        {LIXI_ENVELOPES.map((env) => (
+      {/* Crisp Falling 9999 Pure Gold Coins (Đồng tiền vàng 9999) */}
+      <div className="tet-coin-layer" aria-hidden="true">
+        {GOLD_COINS.map((coin) => (
           <img
-            key={env.id}
-            src="/images/tet/bao-li-xi.png"
+            key={coin.id}
+            src="/images/tet/dong-tien-vang.svg"
             alt=""
-            className="tet-lixi-item"
+            width={coin.size}
+            height={coin.size}
+            className="tet-coin-item"
             draggable={false}
             style={{
-              left: env.left,
-              width: `${env.width}px`,
-              animationDuration: env.duration,
-              animationDelay: env.delay,
-              '--lixi-drift': env.drift,
-              '--lixi-rot-start': env.rotStart,
-              '--lixi-rot-end': env.rotEnd,
-              '--lixi-opacity': env.opacity
+              left: coin.left,
+              width: `${coin.size}px`,
+              height: `${coin.size}px`,
+              animationDuration: coin.duration,
+              animationDelay: coin.delay,
+              '--coin-drift': coin.drift,
+              '--coin-rot-start': coin.rotStart,
+              '--coin-rot-mid': coin.rotMid,
+              '--coin-rot-end': coin.rotEnd,
+              '--coin-opacity': coin.opacity
             }}
           />
         ))}

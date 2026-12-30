@@ -29,7 +29,7 @@ const SYSTEM_THEMES = [
     id: 'tet',
     name: 'Tết Nguyên Đán',
     emoji: '🏮',
-    description: 'Ngọc lục bảo bóng, vàng kim satin, lân nhảy múa, bao lì xì & mai đào',
+    description: 'Ngọc lục bảo bóng, vàng kim satin, lân nhảy múa, đồng tiền vàng & mai đào',
     swatches: ['#11745c', '#c99c42', '#e9f3ee']
   }
 ];
