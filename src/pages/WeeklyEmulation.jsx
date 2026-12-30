@@ -22,7 +22,9 @@ import {
   Sparkles,
   Trash2,
   Check,
-  BookOpen
+  BookOpen,
+  BarChart3,
+  RefreshCw
 } from 'lucide-react';
 import { format, parse, parseISO } from 'date-fns';
 import { 
@@ -34,6 +36,7 @@ import {
   fetchAttendanceByDateRange,
   saveWeeklyEmulation,
   fetchWeeklyEmulation,
+  fetchAllWeeklyEmulations,
   deleteWeeklyEmulation,
   getAbsentPPenalty,
   isStudentDroppedOut,
@@ -101,6 +104,13 @@ export function WeeklyEmulation() {
 
   // Detail Modal
   const [detailClass, setDetailClass] = useState(null);
+
+  // View Mode: 'week' | 'hk1' | 'hk2' | 'year'
+  const [viewMode, setViewMode] = useState('week');
+  const [allEmulations, setAllEmulations] = useState([]);
+  const [loadingAverages, setLoadingAverages] = useState(false);
+  const [avgDetailClass, setAvgDetailClass] = useState(null);
+  const allEmulationsLoadedRef = useRef(false);
 
   const isVipAdmin = user?.role?.includes('vip-admin');
 
@@ -603,6 +613,145 @@ export function WeeklyEmulation() {
       .sort((a, b) => a.rank - b.rank);
   }, [emulationResults, selectedGrade]);
 
+  const loadAllEmulationsData = async (force = false) => {
+    if (!force && allEmulationsLoadedRef.current) return;
+    setLoadingAverages(true);
+    try {
+      const list = await fetchAllWeeklyEmulations();
+      setAllEmulations(list || []);
+      allEmulationsLoadedRef.current = true;
+    } catch (err) {
+      console.error('Lỗi tải danh sách thi đua các tuần:', err);
+    } finally {
+      setLoadingAverages(false);
+    }
+  };
+
+  useEffect(() => {
+    if (viewMode !== 'week') {
+      loadAllEmulationsData();
+    }
+  }, [viewMode]);
+
+  const averageScopeMeta = useMemo(() => {
+    const s1Weeks = parseInt(settings?.semester1Weeks || 18, 10) || 18;
+    const s2Weeks = parseInt(settings?.semester2Weeks || 17, 10) || 17;
+    const totalWeeks = s1Weeks + s2Weeks;
+
+    if (viewMode === 'hk1') {
+      return { key: 'hk1', title: 'Học kỳ 1', minWeek: 1, maxWeek: s1Weeks, s1Weeks, s2Weeks };
+    }
+    if (viewMode === 'hk2') {
+      return { key: 'hk2', title: 'Học kỳ 2', minWeek: s1Weeks + 1, maxWeek: totalWeeks, s1Weeks, s2Weeks };
+    }
+    return { key: 'year', title: 'Cả năm học', minWeek: 1, maxWeek: totalWeeks, s1Weeks, s2Weeks };
+  }, [viewMode, settings]);
+
+  const finalizedWeeksInScope = useMemo(() => {
+    if (viewMode === 'week') return [];
+    const { minWeek, maxWeek } = averageScopeMeta;
+    return allEmulations
+      .filter((docItem) => {
+        const w = docItem.weekNum;
+        if (isNaN(w) || w < minWeek || w > maxWeek) return false;
+        const frozen = docItem.data?.frozenResults;
+        return Array.isArray(frozen) && frozen.length > 0;
+      })
+      .sort((a, b) => a.weekNum - b.weekNum);
+  }, [allEmulations, viewMode, averageScopeMeta]);
+
+  const averageResults = useMemo(() => {
+    if (viewMode === 'week') return [];
+    const normalizeClassKey = (val) => String(val || '').replace(/-/g, '/').trim().toLowerCase();
+    const { s1Weeks } = averageScopeMeta;
+
+    const list = classes.map((c) => {
+      const clsName = c.tenlop;
+      const clsKey = normalizeClassKey(clsName);
+      const grade = getCleanGrade(c);
+
+      const weekBreakdown = [];
+      let sumHocTap = 0;
+      let sumKyLuat = 0;
+      let sumVeSinh = 0;
+      let sumTotal = 0;
+
+      finalizedWeeksInScope.forEach((weekDoc) => {
+        const resultsArr = weekDoc.data?.frozenResults || [];
+        const matched = resultsArr.find((r) => normalizeClassKey(r.className) === clsKey);
+        if (!matched) return;
+
+        const ht = Number(matched.hocTapScore) || 0;
+        const kl = Number(matched.kyLuatScore) || 0;
+        const vs = Number(matched.veSinhScore) || 0;
+        const tot = Number(matched.totalScore) || 0;
+
+        sumHocTap += ht;
+        sumKyLuat += kl;
+        sumVeSinh += vs;
+        sumTotal += tot;
+
+        weekBreakdown.push({
+          weekNum: weekDoc.weekNum,
+          hk: weekDoc.weekNum <= s1Weeks ? 'HK1' : 'HK2',
+          hocTapScore: ht,
+          kyLuatScore: kl,
+          veSinhScore: vs,
+          totalScore: tot,
+          rank: matched.rank || null
+        });
+      });
+
+      const weekCount = weekBreakdown.length;
+      const round2 = (n) => Math.round(n * 100) / 100;
+
+      return {
+        id: c.id || clsName,
+        className: clsName,
+        grade,
+        homeroomTeacherName: c.homeroomTeacherName || '',
+        weekCount,
+        sumHocTap: round2(sumHocTap),
+        sumKyLuat: round2(sumKyLuat),
+        sumVeSinh: round2(sumVeSinh),
+        sumTotal: round2(sumTotal),
+        avgHocTap: weekCount > 0 ? round2(sumHocTap / weekCount) : 0,
+        avgKyLuat: weekCount > 0 ? round2(sumKyLuat / weekCount) : 0,
+        avgVeSinh: weekCount > 0 ? round2(sumVeSinh / weekCount) : 0,
+        avgScore: weekCount > 0 ? round2(sumTotal / weekCount) : 0,
+        weekBreakdown,
+        rank: 1
+      };
+    });
+
+    const grades = ['6', '7', '8', '9'];
+    grades.forEach((g) => {
+      const inGrade = list.filter((item) => item.grade === g);
+      inGrade.sort((a, b) => b.avgScore - a.avgScore);
+      let currentRank = 1;
+      inGrade.forEach((item, idx) => {
+        if (idx > 0 && item.avgScore < inGrade[idx - 1].avgScore) {
+          currentRank = idx + 1;
+        }
+        item.rank = currentRank;
+      });
+    });
+
+    return list;
+  }, [viewMode, classes, finalizedWeeksInScope, averageScopeMeta]);
+
+  const filteredAverageResults = useMemo(() => {
+    if (selectedGrade === 'all') {
+      return [...averageResults].sort((a, b) => {
+        if (a.grade !== b.grade) return a.grade.localeCompare(b.grade);
+        return a.rank - b.rank;
+      });
+    }
+    return averageResults
+      .filter((item) => item.grade === selectedGrade)
+      .sort((a, b) => a.rank - b.rank);
+  }, [averageResults, selectedGrade]);
+
   // Save weekly emulation calculation to Firebase
   const handleSaveCalculation = async () => {
     // Cảnh báo nếu thời gian hiện tại chưa qua ngày thứ bảy của tuần học
@@ -644,6 +793,7 @@ export function WeeklyEmulation() {
       if (res.success) {
         setFrozenResults(sanitizedSnapshot);
         setFrozenMeta({ savedAt, savedBy });
+        allEmulationsLoadedRef.current = false;
         showToast("Đã lưu và chốt cố định kết quả tính thi đua tuần thành công!");
       } else {
         alert("Lỗi khi lưu kết quả thi đua: " + res.error);
@@ -694,6 +844,7 @@ export function WeeklyEmulation() {
         setFrozenResults(null);
         setFrozenMeta(null);
         setDetailClass(null);
+        allEmulationsLoadedRef.current = false;
         showToast(`Đã xóa và tự động tính lại điểm (bỏ qua HS nghỉ bỏ học) cho ${selectedWeekLabel}!`);
       } else {
         alert("Lỗi khi xóa kết quả thi đua: " + res.error);
@@ -836,6 +987,165 @@ export function WeeklyEmulation() {
     saveAs(blob, `BangXepHang_ThiDua_Tuan_${selectedWeek}.xlsx`);
   };
 
+  const handleExportAverageExcel = async () => {
+    if (finalizedWeeksInScope.length === 0) {
+      alert(`Chưa có tuần nào được chốt điểm trong ${averageScopeMeta.title}!`);
+      return;
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    const sheetName =
+      viewMode === 'hk1' ? 'TB_HK1' : viewMode === 'hk2' ? 'TB_HK2' : 'TB_CaNam';
+    const ws = workbook.addWorksheet(sheetName);
+
+    ws.columns = [
+      { width: 8 },
+      { width: 11 },
+      { width: 12 },
+      { width: 25 },
+      { width: 14 },
+      { width: 14 },
+      { width: 14 },
+      { width: 14 },
+      { width: 18 },
+      { width: 16 }
+    ];
+
+    ws.mergeCells('A1:J1');
+    const titleCell = ws.getCell('A1');
+    titleCell.value = `BẢNG ĐIỂM TRUNG BÌNH THI ĐUA ${averageScopeMeta.title.toUpperCase()}`;
+    titleCell.font = { name: 'Times New Roman', size: 14, bold: true };
+    titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+    ws.mergeCells('A2:J2');
+    const weekNumsText = finalizedWeeksInScope.map((w) => w.weekNum).join(', ');
+    const subCell = ws.getCell('A2');
+    subCell.value = `Tính trên ${finalizedWeeksInScope.length} tuần đã chốt điểm (Tuần: ${weekNumsText}) • Công thức: Tổng điểm các tuần đã chốt ÷ Số tuần đã chốt`;
+    subCell.font = { name: 'Times New Roman', size: 11, italic: true };
+    subCell.alignment = { horizontal: 'center', vertical: 'middle' };
+
+    const headerRow = ws.getRow(4);
+    headerRow.values = [
+      'Hạng',
+      'Khối',
+      'Lớp',
+      'Giáo viên chủ nhiệm',
+      'Số tuần chốt',
+      'TB Học tập',
+      'TB Kỷ luật',
+      'TB Vệ sinh',
+      'Tổng điểm các tuần',
+      'Điểm trung bình'
+    ];
+    headerRow.eachCell((cell) => {
+      cell.font = { name: 'Times New Roman', size: 11, bold: true };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE0F2FE' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+      cell.border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' }
+      };
+    });
+
+    const exportRows = filteredAverageResults;
+    exportRows.forEach((item, idx) => {
+      const row = ws.getRow(5 + idx);
+      row.values = [
+        item.rank,
+        `Khối ${item.grade}`,
+        item.className,
+        item.homeroomTeacherName || '',
+        item.weekCount,
+        item.avgHocTap,
+        item.avgKyLuat,
+        item.avgVeSinh,
+        item.sumTotal,
+        item.avgScore
+      ];
+      row.eachCell((cell, colIdx) => {
+        cell.font = { name: 'Times New Roman', size: 11, bold: colIdx === 10 };
+        cell.alignment = {
+          horizontal: colIdx === 4 ? 'left' : 'center',
+          vertical: 'middle'
+        };
+        if (colIdx >= 6) cell.numFmt = '0.00';
+        cell.border = {
+          top: { style: 'thin' },
+          left: { style: 'thin' },
+          bottom: { style: 'thin' },
+          right: { style: 'thin' }
+        };
+      });
+    });
+
+    // Sheet 2: Chi tiết điểm từng tuần đã chốt
+    const wsDetail = workbook.addWorksheet('ChiTiet_TungTuan');
+    const detailHeaders = [
+      'Khối',
+      'Lớp',
+      'GVCN',
+      ...finalizedWeeksInScope.map((w) => `Tuần ${w.weekNum}`),
+      'Tổng điểm',
+      'Số tuần',
+      'Điểm TB'
+    ];
+    wsDetail.columns = [
+      { width: 10 },
+      { width: 10 },
+      { width: 24 },
+      ...finalizedWeeksInScope.map(() => ({ width: 11 })),
+      { width: 13 },
+      { width: 10 },
+      { width: 12 }
+    ];
+    const dHeaderRow = wsDetail.getRow(1);
+    dHeaderRow.values = detailHeaders;
+    dHeaderRow.eachCell((cell) => {
+      cell.font = { name: 'Times New Roman', size: 11, bold: true };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+      cell.alignment = { horizontal: 'center', vertical: 'middle' };
+      cell.border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' }
+      };
+    });
+
+    exportRows.forEach((item, idx) => {
+      const scoreByWeek = new Map(item.weekBreakdown.map((wb) => [wb.weekNum, wb.totalScore]));
+      const row = wsDetail.getRow(2 + idx);
+      row.values = [
+        `Khối ${item.grade}`,
+        item.className,
+        item.homeroomTeacherName || '',
+        ...finalizedWeeksInScope.map((w) => (scoreByWeek.has(w.weekNum) ? scoreByWeek.get(w.weekNum) : '')),
+        item.sumTotal,
+        item.weekCount,
+        item.avgScore
+      ];
+      row.eachCell((cell, colIdx) => {
+        cell.font = { name: 'Times New Roman', size: 11, bold: colIdx === detailHeaders.length };
+        cell.alignment = { horizontal: colIdx === 3 ? 'left' : 'center', vertical: 'middle' };
+        if (colIdx >= 4 && typeof cell.value === 'number' && colIdx !== detailHeaders.length - 1) {
+          cell.numFmt = '0.00';
+        }
+        cell.border = {
+          top: { style: 'thin' },
+          left: { style: 'thin' },
+          bottom: { style: 'thin' },
+          right: { style: 'thin' }
+        };
+      });
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    saveAs(blob, `DiemTrungBinh_ThiDua_${sheetName}.xlsx`);
+  };
+
   const getRankBadgeContent = (rank) => {
     if (rank === 1) return <span className="rank-badge rank-1" title="Hạng 1">🏆</span>;
     if (rank === 2) return <span className="rank-badge rank-2" title="Hạng 2">🥈</span>;
@@ -870,6 +1180,44 @@ export function WeeklyEmulation() {
       )}
 
       <div className="weekly-emulation-content">
+        {/* MODE SWITCHER */}
+        <div className="emulation-mode-tabs">
+          <button
+            type="button"
+            className={`emulation-mode-btn ${viewMode === 'week' ? 'active' : ''}`}
+            onClick={() => setViewMode('week')}
+          >
+            <Calendar size={15} />
+            <span>Theo tuần</span>
+          </button>
+          <button
+            type="button"
+            className={`emulation-mode-btn ${viewMode === 'hk1' ? 'active' : ''}`}
+            onClick={() => setViewMode('hk1')}
+          >
+            <BarChart3 size={15} />
+            <span>TB Học kỳ 1</span>
+          </button>
+          <button
+            type="button"
+            className={`emulation-mode-btn ${viewMode === 'hk2' ? 'active' : ''}`}
+            onClick={() => setViewMode('hk2')}
+          >
+            <BarChart3 size={15} />
+            <span>TB Học kỳ 2</span>
+          </button>
+          <button
+            type="button"
+            className={`emulation-mode-btn ${viewMode === 'year' ? 'active' : ''}`}
+            onClick={() => setViewMode('year')}
+          >
+            <Trophy size={15} />
+            <span>TB Cả năm</span>
+          </button>
+        </div>
+
+        {viewMode === 'week' ? (
+          <>
         {/* STEP 1: FILTERS & UPLOAD EXCEL */}
         <Card>
           <CardBody>
@@ -1278,7 +1626,286 @@ export function WeeklyEmulation() {
             )}
           </CardBody>
         </Card>
+          </>
+        ) : (
+          <>
+            {/* AVERAGE SUMMARY CARD */}
+            <Card>
+              <CardBody>
+                <div className="emulation-avg-header">
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800 }}>
+                      Điểm trung bình thi đua — {averageScopeMeta.title}
+                    </h3>
+                    <p className="text-xs text-muted" style={{ margin: '4px 0 0', lineHeight: 1.45 }}>
+                      Công thức: <strong>Tổng điểm các tuần đã chốt ÷ Số tuần đã chốt</strong> (các tuần chưa triển khai hoặc đã xóa không được tính vào mẫu số).
+                    </p>
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => loadAllEmulationsData(true)}
+                      disabled={loadingAverages}
+                    >
+                      <RefreshCw size={14} style={{ marginRight: '5px' }} />
+                      {loadingAverages ? 'Đang tải...' : 'Làm mới'}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      onClick={handleExportAverageExcel}
+                      disabled={finalizedWeeksInScope.length === 0}
+                    >
+                      <FileSpreadsheet size={14} style={{ marginRight: '5px' }} />
+                      Xuất Excel
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="emulation-avg-stats">
+                  <div className="emulation-avg-stat-item">
+                    <span className="emulation-avg-stat-label">Phạm vi tuần</span>
+                    <strong className="emulation-avg-stat-value">
+                      Tuần {averageScopeMeta.minWeek} – {averageScopeMeta.maxWeek}
+                    </strong>
+                  </div>
+                  <div className="emulation-avg-stat-item highlight">
+                    <span className="emulation-avg-stat-label">Số tuần đã chốt điểm</span>
+                    <strong className="emulation-avg-stat-value">
+                      {finalizedWeeksInScope.length} tuần
+                    </strong>
+                  </div>
+                  <div className="emulation-avg-stat-item">
+                    <span className="emulation-avg-stat-label">Các tuần tính điểm</span>
+                    <strong className="emulation-avg-stat-value" style={{ fontSize: '0.84rem' }}>
+                      {finalizedWeeksInScope.length > 0
+                        ? finalizedWeeksInScope.map((w) => `T${w.weekNum}`).join(', ')
+                        : 'Chưa có tuần nào chốt'}
+                    </strong>
+                  </div>
+                </div>
+              </CardBody>
+            </Card>
+
+            {/* GRADE FILTER TABS */}
+            <div className="flex-between align-center flex-wrap gap-2">
+              <div className="emulation-grade-tabs">
+                <button
+                  className={`grade-tab-btn ${selectedGrade === 'all' ? 'active' : ''}`}
+                  onClick={() => setSelectedGrade('all')}
+                >
+                  Tất cả ({averageResults.length})
+                </button>
+                {['6', '7', '8', '9'].map((g) => {
+                  const count = averageResults.filter((item) => item.grade === g).length;
+                  return (
+                    <button
+                      key={g}
+                      className={`grade-tab-btn ${selectedGrade === g ? 'active' : ''}`}
+                      onClick={() => setSelectedGrade(g)}
+                    >
+                      Khối {g} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* AVERAGE RANKING TABLE */}
+            <Card>
+              <CardBody>
+                <div className="flex-between align-center mb-3">
+                  <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>
+                    Bảng xếp hạng điểm trung bình {selectedGrade === 'all' ? 'toàn trường' : `Khối ${selectedGrade}`} ({averageScopeMeta.title})
+                  </h4>
+                </div>
+
+                {loading || loadingAverages ? (
+                  <p className="text-center text-muted py-8">Đang tổng hợp điểm trung bình các tuần đã chốt...</p>
+                ) : finalizedWeeksInScope.length === 0 ? (
+                  <p className="text-center text-muted py-8">
+                    Chưa có tuần nào được lưu/chốt điểm thi đua trong {averageScopeMeta.title}.
+                  </p>
+                ) : (
+                  <div className="emulation-table-wrapper">
+                    <table className="emulation-table">
+                      <thead>
+                        <tr>
+                          <th style={{ width: '60px', textAlign: 'center' }}>Hạng</th>
+                          <th style={{ width: '85px' }}>Lớp</th>
+                          <th>Giáo viên chủ nhiệm</th>
+                          <th style={{ textAlign: 'center', width: '95px' }}>Số tuần chốt</th>
+                          <th style={{ textAlign: 'center', width: '115px' }}>TB Học tập</th>
+                          <th style={{ textAlign: 'center', width: '115px' }}>TB Kỷ luật</th>
+                          <th style={{ textAlign: 'center', width: '115px' }}>TB Vệ sinh</th>
+                          <th style={{ textAlign: 'center', width: '125px' }}>Tổng điểm</th>
+                          <th style={{ textAlign: 'center', width: '125px' }}>Điểm TB</th>
+                          <th style={{ width: '80px', textAlign: 'center' }}>Chi tiết</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filteredAverageResults.map((item) => (
+                          <tr key={item.id}>
+                            <td style={{ textAlign: 'center' }}>
+                              {getRankBadgeContent(item.rank)}
+                            </td>
+                            <td>
+                              <strong>{item.className}</strong>
+                              <div className="text-xs text-muted">Khối {item.grade}</div>
+                            </td>
+                            <td>{item.homeroomTeacherName || '-'}</td>
+                            <td style={{ textAlign: 'center' }}>
+                              <span className="emulation-week-count-badge">{item.weekCount}</span>
+                            </td>
+                            <td style={{ textAlign: 'center', fontWeight: 600 }}>
+                              {item.avgHocTap.toFixed(2)}
+                            </td>
+                            <td style={{ textAlign: 'center', fontWeight: 600 }}>
+                              {item.avgKyLuat.toFixed(2)}
+                            </td>
+                            <td style={{ textAlign: 'center', fontWeight: 600 }}>
+                              {item.avgVeSinh.toFixed(2)}
+                            </td>
+                            <td style={{ textAlign: 'center', color: 'var(--text-muted)', fontWeight: 600 }}>
+                              {item.sumTotal.toFixed(2)}
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              <span className="total-score-pill">
+                                {item.avgScore.toFixed(2)}
+                              </span>
+                            </td>
+                            <td style={{ textAlign: 'center' }}>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setAvgDetailClass(item)}
+                                title="Xem điểm từng tuần đã chốt"
+                              >
+                                <Eye size={14} />
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </CardBody>
+            </Card>
+          </>
+        )}
       </div>
+
+      {/* AVERAGE DETAIL MODAL */}
+      {avgDetailClass && (
+        <div className="emulation-modal-overlay" onClick={() => setAvgDetailClass(null)}>
+          <div className="emulation-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '660px' }}>
+            <div className="emulation-modal-header">
+              <h3 style={{ margin: 0, fontSize: '1.03rem', fontWeight: 800 }}>
+                Chi tiết điểm TB {averageScopeMeta.title} — Lớp {avgDetailClass.className}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setAvgDetailClass(null)}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', padding: '4px' }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="emulation-modal-body">
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(4, 1fr)',
+                gap: '8px',
+                textAlign: 'center',
+                padding: '10px',
+                background: 'rgba(14, 165, 233, 0.08)',
+                borderRadius: '10px'
+              }}>
+                <div>
+                  <div className="text-xs text-muted font-semibold">TB Học tập</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#0284c7' }}>
+                    {avgDetailClass.avgHocTap.toFixed(2)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted font-semibold">TB Kỷ luật</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#059669' }}>
+                    {avgDetailClass.avgKyLuat.toFixed(2)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted font-semibold">TB Vệ sinh</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#8b5cf6' }}>
+                    {avgDetailClass.avgVeSinh.toFixed(2)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-xs text-muted font-semibold">Điểm TB</div>
+                  <div style={{ fontSize: '1.05rem', fontWeight: 800, color: '#dc2626' }}>
+                    {avgDetailClass.avgScore.toFixed(2)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="emulation-avg-formula-box">
+                <strong>Phép tính:</strong> {avgDetailClass.sumTotal.toFixed(2)} (tổng điểm) ÷ {avgDetailClass.weekCount} (số tuần đã chốt) = <strong>{avgDetailClass.avgScore.toFixed(2)} điểm</strong>
+              </div>
+
+              <div className="emulation-table-wrapper">
+                <table className="emulation-table" style={{ minWidth: '460px', fontSize: '0.82rem' }}>
+                  <thead>
+                    <tr>
+                      <th>Tuần</th>
+                      <th style={{ textAlign: 'center' }}>Học tập</th>
+                      <th style={{ textAlign: 'center' }}>Kỷ luật</th>
+                      <th style={{ textAlign: 'center' }}>Vệ sinh</th>
+                      <th style={{ textAlign: 'center' }}>Tổng điểm</th>
+                      <th style={{ textAlign: 'center' }}>Hạng tuần</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {avgDetailClass.weekBreakdown.map((wb) => (
+                      <tr key={wb.weekNum}>
+                        <td>
+                          <strong>Tuần {wb.weekNum}</strong>{' '}
+                          <span className="text-xs text-muted">({wb.hk})</span>
+                        </td>
+                        <td style={{ textAlign: 'center' }}>{wb.hocTapScore.toFixed(2)}</td>
+                        <td style={{ textAlign: 'center' }}>{wb.kyLuatScore.toFixed(2)}</td>
+                        <td style={{ textAlign: 'center' }}>{wb.veSinhScore.toFixed(2)}</td>
+                        <td style={{ textAlign: 'center', fontWeight: 700 }}>{wb.totalScore.toFixed(2)}</td>
+                        <td style={{ textAlign: 'center' }}>{wb.rank ? `#${wb.rank}` : '-'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot>
+                    <tr style={{ background: 'rgba(14, 165, 233, 0.08)', fontWeight: 700 }}>
+                      <td>Tổng cộng ({avgDetailClass.weekCount} tuần)</td>
+                      <td style={{ textAlign: 'center' }}>{avgDetailClass.sumHocTap.toFixed(2)}</td>
+                      <td style={{ textAlign: 'center' }}>{avgDetailClass.sumKyLuat.toFixed(2)}</td>
+                      <td style={{ textAlign: 'center' }}>{avgDetailClass.sumVeSinh.toFixed(2)}</td>
+                      <td style={{ textAlign: 'center' }}>{avgDetailClass.sumTotal.toFixed(2)}</td>
+                      <td style={{ textAlign: 'center' }}>—</td>
+                    </tr>
+                    <tr style={{ background: 'rgba(16, 185, 129, 0.1)', fontWeight: 800 }}>
+                      <td>Trung bình</td>
+                      <td style={{ textAlign: 'center' }}>{avgDetailClass.avgHocTap.toFixed(2)}</td>
+                      <td style={{ textAlign: 'center' }}>{avgDetailClass.avgKyLuat.toFixed(2)}</td>
+                      <td style={{ textAlign: 'center' }}>{avgDetailClass.avgVeSinh.toFixed(2)}</td>
+                      <td style={{ textAlign: 'center', color: '#0284c7' }}>{avgDetailClass.avgScore.toFixed(2)}</td>
+                      <td style={{ textAlign: 'center' }}>#{avgDetailClass.rank}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* DETAIL MODAL */}
       {detailClass && (

@@ -1,10 +1,11 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Header } from '../components/layout/Header';
 import { Card, CardBody } from '../components/ui/Card';
 import { Select, Input } from '../components/ui/Input';
 import { DayPicker, MonthPicker } from '../components/ui/DatePicker';
 import { Button } from '../components/ui/Button';
-import { getRecentViolations, fetchClasses, fetchViolationTypes, fetchSystemSettings, fetchStudents, deleteViolation, updateViolationDetails, createNotification, isStudentDroppedOut } from '../lib/firebase';
+import { fetchViolationsByTimeRange, fetchClasses, fetchViolationTypes, fetchSystemSettings, fetchStudents, deleteViolation, updateViolationDetails, createNotification, isStudentDroppedOut } from '../lib/firebase';
+import { computeCurrentWeekNumber, computeTimeRangeBounds, createEmptyRangeCache, isRangeCached, mergeDocsIntoCache } from '../lib/timeRange';
 import { parseISO, format, startOfDay, endOfDay, isWithinInterval, parse, getMonth, getYear } from 'date-fns';
 import { Search as SearchIcon, FileText, Download, ExternalLink, Eye, X, Trash2, Edit3, Save, Upload, Camera } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
@@ -61,6 +62,8 @@ export function Search() {
   const [settings, setSettings] = useState(null);
   const [droppedStudentMap, setDroppedStudentMap] = useState(new Set());
   const [loading, setLoading] = useState(true);
+  const [loadingRange, setLoadingRange] = useState(false);
+  const rangeCacheRef = useRef(createEmptyRangeCache());
 
   // Filters state
   const [timeFilterType, setTimeFilterType] = useState('week'); // all, day, week, month, semester
@@ -96,17 +99,30 @@ export function Search() {
   const itemsPerPage = 10;
  // For modal
 
+  const loadRangeViolations = useCallback(async (range, force = false) => {
+    if (!range) return;
+    if (!force && isRangeCached(rangeCacheRef.current, range)) {
+      return;
+    }
+    setLoadingRange(true);
+    try {
+      const docs = await fetchViolationsByTimeRange(range.startDate, range.endDate);
+      const merged = mergeDocsIntoCache(rangeCacheRef.current, docs, range);
+      setViolations(merged);
+    } finally {
+      setLoadingRange(false);
+    }
+  }, []);
+
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
-      const [vData, cData, tData, sData, allStudentsData] = await Promise.all([
-        getRecentViolations(),
+      const [cData, tData, sData, allStudentsData] = await Promise.all([
         fetchClasses(),
         fetchViolationTypes(),
         fetchSystemSettings(),
         fetchStudents()
       ]);
-      setViolations(vData);
       setClasses(cData);
       setViolationTypes(tData);
       setSettings(sData);
@@ -120,22 +136,9 @@ export function Search() {
       });
       setDroppedStudentMap(dSet);
 
+      const currentWeekStr = sData ? computeCurrentWeekNumber(sData).toString() : '1';
       if (sData) {
-        const today = new Date();
-        const s1Start = parse(sData.semester1StartDate || '2026-09-07', 'yyyy-MM-dd', new Date());
-        const s2Start = parse(sData.semester2StartDate || '2027-01-18', 'yyyy-MM-dd', new Date());
-        const s1Weeks = sData.semester1Weeks || 18;
-        let currentWeek = 1;
-        if (today >= s2Start) {
-          const diffTime = today.getTime() - s2Start.getTime();
-          currentWeek = Math.floor(diffTime / (7 * 24 * 60 * 60 * 1000)) + 1 + s1Weeks;
-        } else if (today >= s1Start) {
-          const diffTime = today.getTime() - s1Start.getTime();
-          currentWeek = Math.floor(diffTime / (7 * 24 * 60 * 60 * 1000)) + 1;
-        } else {
-          currentWeek = 1;
-        }
-        setTimeValueWeek(currentWeek.toString());
+        setTimeValueWeek(currentWeekStr);
       }
 
       if (isGiaovienOnly) {
@@ -150,10 +153,35 @@ export function Search() {
          }
       }
 
+      const initialRange = computeTimeRangeBounds({
+        timeFilterType: 'week',
+        timeValueDay,
+        timeValueWeek: currentWeekStr,
+        timeValueMonth,
+        timeValueSemester,
+        settings: sData
+      });
+      await loadRangeViolations(initialRange, true);
+
       setLoading(false);
     };
     loadData();
   }, []);
+
+  useEffect(() => {
+    if (!settings || loading) return;
+    const range = computeTimeRangeBounds({
+      timeFilterType,
+      timeValueDay,
+      timeValueWeek,
+      timeValueMonth,
+      timeValueSemester,
+      settings
+    });
+    if (range) {
+      loadRangeViolations(range);
+    }
+  }, [settings, loading, timeFilterType, timeValueDay, timeValueWeek, timeValueMonth, timeValueSemester, loadRangeViolations]);
 
   
   const handleFileUpload = async (e, isCamera) => {
@@ -263,9 +291,18 @@ export function Search() {
       setSelectedViolation(updatedViolation);
       setIsEditing(false);
       
-      // Refresh lại dữ liệu từ server để hiển thị cập nhật mới nhất cho danh sách
-      const freshVData = await getRecentViolations();
-      setViolations(freshVData);
+      // Refresh lại dữ liệu từ server theo khoảng thời gian đang chọn
+      const activeRange = computeTimeRangeBounds({
+        timeFilterType,
+        timeValueDay,
+        timeValueWeek,
+        timeValueMonth,
+        timeValueSemester,
+        settings
+      });
+      if (activeRange) {
+        await loadRangeViolations(activeRange, true);
+      }
       
       // Notify Admin & Teacher
       createNotification(
@@ -289,6 +326,7 @@ export function Search() {
     if (window.confirm("Bạn có chắc chắn muốn xóa vi phạm này không? Dữ liệu không thể khôi phục.")) {
       const res = await deleteViolation(id);
       if (res.success) {
+        rangeCacheRef.current.byId.delete(id);
         setViolations(prev => prev.filter(v => v.id !== id));
         setSelectedViolation(null);
       } else {
@@ -690,7 +728,7 @@ export function Search() {
         </div>
 
         <div className="search-results-grid">
-          {loading ? (
+          {loading || loadingRange ? (
             <p className="text-center text-muted mt-4 w-full">Đang tải dữ liệu...</p>
           ) : filteredData.length === 0 ? (
             <p className="text-center text-muted mt-4 w-full py-4">Không có dữ liệu</p>

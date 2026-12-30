@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
 import { useAuth } from '../contexts/AuthContext';
@@ -6,7 +6,8 @@ import { Card, CardBody } from '../components/ui/Card';
 import { Select, Input } from '../components/ui/Input';
 import { DayPicker, MonthPicker } from '../components/ui/DatePicker';
 import { Button } from '../components/ui/Button';
-import { getAttendanceHistory, getRecentViolations, fetchStudents, fetchClasses, fetchViolationTypes, fetchSystemSettings, isStudentDroppedOut } from '../lib/firebase';
+import { fetchAttendanceByTimeRange, fetchViolationsByTimeRange, fetchStudents, fetchClasses, fetchViolationTypes, fetchSystemSettings, isStudentDroppedOut } from '../lib/firebase';
+import { computeCurrentWeekNumber, computeTimeRangeBounds, createEmptyRangeCache, isRangeCached, mergeDocsIntoCache } from '../lib/timeRange';
 import { format, parseISO, startOfDay, endOfDay, isWithinInterval, parse, getMonth } from 'date-fns';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { Search as SearchIcon, FileText, Download, BarChart2, PieChart as PieIcon, CalendarCheck, FileWarning, X, ClipboardList } from 'lucide-react';
@@ -23,6 +24,9 @@ export function Statistics() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
+  const [loadingRange, setLoadingRange] = useState(false);
+  const attendanceCacheRef = useRef(createEmptyRangeCache());
+  const violationCacheRef = useRef(createEmptyRangeCache());
   const [mode, setMode] = useState('attendance'); // 'attendance' or 'violation'
   const [showModal, setShowModal] = useState(false);
   const [modalTitle, setModalTitle] = useState('');
@@ -58,64 +62,76 @@ export function Statistics() {
   const isGiaovienOnly = user?.role?.includes('giaovien') && !isAdminOrGiamthi;
   const [teacherClass, setTeacherClass] = useState(null);
 
+  const flattenAttendanceDocs = useCallback((history, studentsData) => {
+    const flatAttendance = [];
+    (history || []).forEach(att => {
+      if (!att.records) return;
+      Object.keys(att.records).forEach(studentId => {
+        const status = att.records[studentId];
+        const student = studentsData.find(s => s.id === studentId);
+        if (student) {
+          flatAttendance.push({
+            id: `${att.id}_${studentId}`,
+            date: att.date,
+            session: att.session || 'Sáng',
+            className: att.className,
+            studentId: studentId,
+            mahs: student.mahs || '',
+            hoten: student.hoten || '',
+            khoi: student.khoi || '',
+            status: status,
+            reason: (att.reasons && att.reasons[studentId]) ? att.reasons[studentId] : (status === 'absent_p' ? 'Việc riêng' : null),
+          });
+        }
+      });
+    });
+    return flatAttendance;
+  }, []);
+
+  const loadRangeStats = useCallback(async (range, studentsList, force = false) => {
+    if (!range) return;
+    const needAtt = force || !isRangeCached(attendanceCacheRef.current, range);
+    const needViol = force || !isRangeCached(violationCacheRef.current, range);
+    if (!needAtt && !needViol) return;
+
+    const targetStudents = studentsList && studentsList.length > 0 ? studentsList : students;
+    setLoadingRange(true);
+    try {
+      const [attDocs, violDocs] = await Promise.all([
+        needAtt ? fetchAttendanceByTimeRange(range.startDate, range.endDate) : Promise.resolve(null),
+        needViol ? fetchViolationsByTimeRange(range.startDate, range.endDate) : Promise.resolve(null)
+      ]);
+      if (attDocs !== null) {
+        const mergedAtt = mergeDocsIntoCache(attendanceCacheRef.current, attDocs, range);
+        setAttendanceData(flattenAttendanceDocs(mergedAtt, targetStudents));
+      }
+      if (violDocs !== null) {
+        const mergedViol = mergeDocsIntoCache(violationCacheRef.current, violDocs, range);
+        setViolations(mergedViol);
+      }
+    } finally {
+      setLoadingRange(false);
+    }
+  }, [students, flattenAttendanceDocs]);
+
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
-      const [history, vData, studentsData, classesData, tData, sData] = await Promise.all([
-        getAttendanceHistory(),
-        getRecentViolations(),
+      const [studentsData, classesData, tData, sData] = await Promise.all([
         fetchStudents(),
         fetchClasses(),
         fetchViolationTypes(),
         fetchSystemSettings()
       ]);
-      
-      const flatAttendance = [];
-      history.forEach(att => {
-        if (!att.records) return;
-        Object.keys(att.records).forEach(studentId => {
-          const status = att.records[studentId];
-          const student = studentsData.find(s => s.id === studentId);
-          if (student) {
-            flatAttendance.push({
-              id: `${att.id}_${studentId}`,
-              date: att.date,
-              session: att.session || 'Sáng',
-              className: att.className,
-              studentId: studentId,
-              mahs: student.mahs || '',
-              hoten: student.hoten || '',
-              khoi: student.khoi || '',
-              status: status,
-              reason: (att.reasons && att.reasons[studentId]) ? att.reasons[studentId] : (status === 'absent_p' ? 'Việc riêng' : null),
-            });
-          }
-        });
-      });
 
-      setAttendanceData(flatAttendance);
-      setViolations(vData);
       setStudents(studentsData);
       setClasses(classesData);
       setViolationTypes(tData);
       setSettings(sData);
 
+      const currentWeekStr = sData ? computeCurrentWeekNumber(sData).toString() : '1';
       if (sData) {
-         const today = new Date();
-         const s1Start = parse(sData.semester1StartDate || '2026-09-07', 'yyyy-MM-dd', new Date());
-         const s2Start = parse(sData.semester2StartDate || '2027-01-18', 'yyyy-MM-dd', new Date());
-         const s1Weeks = sData.semester1Weeks || 18;
-         let currentWeek = 1;
-         if (today >= s2Start) {
-            const diffTime = today.getTime() - s2Start.getTime();
-            currentWeek = Math.floor(diffTime / (7 * 24 * 60 * 60 * 1000)) + 1 + s1Weeks;
-         } else if (today >= s1Start) {
-            const diffTime = today.getTime() - s1Start.getTime();
-            currentWeek = Math.floor(diffTime / (7 * 24 * 60 * 60 * 1000)) + 1;
-         } else {
-            currentWeek = 1; // Before semester 1 starts, default to week 1
-         }
-         setTimeValueWeek(currentWeek.toString());
+        setTimeValueWeek(currentWeekStr);
       }
 
       if (isGiaovienOnly) {
@@ -126,10 +142,35 @@ export function Statistics() {
          setTargetValueClass(cls);
       }
 
+      const initialRange = computeTimeRangeBounds({
+        timeFilterType: 'week',
+        timeValueDay,
+        timeValueWeek: currentWeekStr,
+        timeValueMonth,
+        timeValueSemester,
+        settings: sData
+      });
+      await loadRangeStats(initialRange, studentsData, true);
+
       setLoading(false);
     };
     loadData();
   }, []);
+
+  useEffect(() => {
+    if (!settings || loading) return;
+    const range = computeTimeRangeBounds({
+      timeFilterType,
+      timeValueDay,
+      timeValueWeek,
+      timeValueMonth,
+      timeValueSemester,
+      settings
+    });
+    if (range) {
+      loadRangeStats(range, students);
+    }
+  }, [settings, loading, timeFilterType, timeValueDay, timeValueWeek, timeValueMonth, timeValueSemester, students, loadRangeStats]);
 
   const gradeOptions = useMemo(() => {
     const grades = [...new Set(classes.map(c => c.khoi).filter(Boolean))];
@@ -896,7 +937,10 @@ export function Statistics() {
           </div>
         </div>
 
-        {!loading && mode === 'attendance' && (
+        {loadingRange && !loading && (
+          <p className="text-center text-muted mt-2 mb-2">Đang tải dữ liệu theo bộ lọc thời gian...</p>
+        )}
+        {!loading && !loadingRange && mode === 'attendance' && (
            <>
               <div className="stats-summary-grid">
                  {(statusFilter === 'all' || statusFilter === 'present') && (
@@ -997,7 +1041,7 @@ export function Statistics() {
            </>
         )}
 
-        {!loading && mode === 'violation' && (
+        {!loading && !loadingRange && mode === 'violation' && (
            <>
               <div className="stats-summary-grid">
                  <div className="premium-stat-card" onClick={() => { setModalType('violation'); setModalTitle('Danh sách học sinh vi phạm'); setShowModal(true); }}>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Header } from '../components/layout/Header';
@@ -7,7 +7,8 @@ import { Card, CardBody } from '../components/ui/Card';
 import { Select, Input } from '../components/ui/Input';
 import { DayPicker, MonthPicker } from '../components/ui/DatePicker';
 import { Button } from '../components/ui/Button';
-import { getAttendanceHistory, fetchStudents, fetchClasses, fetchSystemSettings, updateAttendanceStudent, submitAttendancePendingRequest, approveAttendancePendingRequest, rejectAttendancePendingRequest, createNotification, isStudentDroppedOut } from '../lib/firebase';
+import { fetchAttendanceByTimeRange, fetchStudents, fetchClasses, fetchSystemSettings, updateAttendanceStudent, submitAttendancePendingRequest, approveAttendancePendingRequest, rejectAttendancePendingRequest, createNotification, isStudentDroppedOut } from '../lib/firebase';
+import { computeCurrentWeekNumber, computeTimeRangeBounds, createEmptyRangeCache, isRangeCached, mergeDocsIntoCache } from '../lib/timeRange';
 import { parseISO, format, addDays, parse, getMonth } from 'date-fns';
 import { FileText, Download, XCircle, CheckCircle, Eye, Camera, Upload, X, AlertTriangle, Clock } from 'lucide-react';
 import { ProofImagePreview, ABSENCE_REASONS, SICK_REASONS } from '../components/ui/ProofImagePreview';
@@ -56,6 +57,9 @@ export function BoardingAttendance() {
   const [classes, setClasses] = useState([]);
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadingRange, setLoadingRange] = useState(false);
+  const rangeCacheRef = useRef(createEmptyRangeCache());
+  const triedFallbackOpenIdRef = useRef('');
   const [totalBoardingCount, setTotalBoardingCount] = useState(0);
   const [allStudents, setAllStudents] = useState([]);
   
@@ -96,25 +100,41 @@ export function BoardingAttendance() {
   const [statusFilter, setStatusFilter] = useState('present'); // all, present, absent
   const [sessionFilter, setSessionFilter] = useState('Sáng'); // Hardcode to Sáng for Boarding Attendance
 
+  const loadRangeBoarding = useCallback(async (range, studentsList, force = false) => {
+    if (!range) return;
+    const targetStudents = studentsList && studentsList.length > 0 ? studentsList : allStudents;
+    if (!force && isRangeCached(rangeCacheRef.current, range)) {
+      return;
+    }
+    setLoadingRange(true);
+    try {
+      const docs = await fetchAttendanceByTimeRange(range.startDate, range.endDate);
+      const merged = mergeDocsIntoCache(rangeCacheRef.current, docs, range);
+      setAttendanceData(buildFlatBoardingData(merged, targetStudents));
+    } finally {
+      setLoadingRange(false);
+    }
+  }, [allStudents]);
+
   useEffect(() => {
     const loadData = async () => {
       setLoading(true);
-      const [history, studentsData, classesData, sData] = await Promise.all([
-        getAttendanceHistory(),
+      const [studentsData, classesData, sData] = await Promise.all([
         fetchStudents(),
         fetchClasses(),
         fetchSystemSettings()
       ]);
-      
-      const flatData = buildFlatBoardingData(history, studentsData);
 
-      setAttendanceData(flatData);
       setClasses(classesData);
       setSettings(sData);
       setAllStudents(studentsData);
-      
+
       const activeBoarding = studentsData.filter(s => s.bantru && !isStudentDroppedOut(s)).length;
       setTotalBoardingCount(activeBoarding);
+
+      if (sData) {
+        setTimeValueWeek(computeCurrentWeekNumber(sData).toString());
+      }
 
       if (isGiaovienOnly) {
          const myClass = classesData.find(c => c.homeroomTeacherId === user?.id);
@@ -123,18 +143,50 @@ export function BoardingAttendance() {
          setTeacherStudents(studentsData.filter(s => s.tenlop === cls));
       }
 
+      const initialRange = computeTimeRangeBounds({
+        timeFilterType: 'day',
+        timeValueDay,
+        timeValueWeek,
+        timeValueMonth,
+        timeValueSemester,
+        settings: sData
+      });
+      await loadRangeBoarding(initialRange, studentsData, true);
+
       setLoading(false);
     };
     loadData();
   }, []);
 
-  const refreshBoardingData = async () => {
-    const [freshAttData, studentsData] = await Promise.all([
-      getAttendanceHistory(),
-      allStudents.length > 0 ? Promise.resolve(allStudents) : fetchStudents()
-    ]);
-    setAttendanceData(buildFlatBoardingData(freshAttData, studentsData));
-  };
+  useEffect(() => {
+    if (!settings || loading) return;
+    const range = computeTimeRangeBounds({
+      timeFilterType,
+      timeValueDay,
+      timeValueWeek,
+      timeValueMonth,
+      timeValueSemester,
+      settings
+    });
+    if (range) {
+      loadRangeBoarding(range, allStudents);
+    }
+  }, [settings, loading, timeFilterType, timeValueDay, timeValueWeek, timeValueMonth, timeValueSemester, allStudents, loadRangeBoarding]);
+
+  const refreshBoardingData = useCallback(async () => {
+    if (!settings) return;
+    const range = computeTimeRangeBounds({
+      timeFilterType,
+      timeValueDay,
+      timeValueWeek,
+      timeValueMonth,
+      timeValueSemester,
+      settings
+    });
+    if (!range) return;
+    const studentsData = allStudents.length > 0 ? allStudents : await fetchStudents();
+    await loadRangeBoarding(range, studentsData, true);
+  }, [settings, timeFilterType, timeValueDay, timeValueWeek, timeValueMonth, timeValueSemester, allStudents, loadRangeBoarding]);
 
   useEffect(() => {
     const handleExternalUpdate = () => {
@@ -142,7 +194,7 @@ export function BoardingAttendance() {
     };
     window.addEventListener('attendance-updated', handleExternalUpdate);
     return () => window.removeEventListener('attendance-updated', handleExternalUpdate);
-  }, [allStudents]);
+  }, [refreshBoardingData]);
 
   const gradeOptions = useMemo(() => {
     const grades = [...new Set(classes.map(c => c.khoi).filter(Boolean))];
@@ -182,17 +234,19 @@ export function BoardingAttendance() {
     });
   }, [settings]);
 
-  // Handle openRecordId from navigation
+  // Handle openRecordId from navigation (loads all attendance once if notification points to an older date)
   useEffect(() => {
-    if (location.state?.openRecordId && attendanceData.length > 0) {
-      const recordToOpen = attendanceData.find(item => item.id === location.state.openRecordId);
-      if (recordToOpen) {
-        handleOpenDetail(recordToOpen);
-        // Clear state so it doesn't reopen on refresh
-        navigate(location.pathname, { replace: true, state: {} });
-      }
+    const targetId = location.state?.openRecordId;
+    if (!targetId || loading) return;
+    const recordToOpen = attendanceData.find(item => item.id === targetId);
+    if (recordToOpen) {
+      handleOpenDetail(recordToOpen);
+      navigate(location.pathname, { replace: true, state: {} });
+    } else if (!rangeCacheRef.current.allLoaded && triedFallbackOpenIdRef.current !== targetId) {
+      triedFallbackOpenIdRef.current = targetId;
+      loadRangeBoarding({ key: 'all', startDate: null, endDate: null, isAll: true }, allStudents, true);
     }
-  }, [location.state?.openRecordId, attendanceData, navigate, location.pathname]);
+  }, [location.state?.openRecordId, attendanceData, loading, allStudents, loadRangeBoarding, navigate, location.pathname]);
 
   // Generate virtual records for "Chưa điểm danh" if filtering by day
   const fullDataForDay = useMemo(() => {
@@ -1035,7 +1089,7 @@ export function BoardingAttendance() {
         </div>
 
         <div className="attendance-table-container">
-          {loading ? (
+          {loading || loadingRange ? (
             <p className="text-center text-muted mt-4 w-full py-8">Đang tải dữ liệu...</p>
           ) : filteredData.length === 0 ? (
             <p className="text-center text-muted mt-4 w-full py-8">Không có dữ liệu chuyên cần phù hợp</p>

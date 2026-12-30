@@ -29,8 +29,8 @@ const SYSTEM_THEMES = [
     id: 'tet',
     name: 'Tết Nguyên Đán',
     emoji: '🏮',
-    description: 'Đỏ son, vàng mai, lân nhảy múa, bao lì xì rơi & mai đào ngày Tết',
-    swatches: ['#a4161a', '#f59e0b', '#fbf6ec']
+    description: 'Ngọc lục bảo bóng, vàng kim satin, lân nhảy múa, bao lì xì & mai đào',
+    swatches: ['#11745c', '#c99c42', '#e9f3ee']
   }
 ];
 

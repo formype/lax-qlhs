@@ -1,81 +1,93 @@
 /* ==========================================================================
-   TET NGUYEN DAN (VIETNAMESE LUNAR NEW YEAR) THEME
-   Warm Ivory Silk, Traditional Vermilion, Apricot Gold, Mai & Dao Blossoms
-   Defaults to serene Light Mode; also supports manual Dark Mode (Lacquer Night)
+   TET NGUYEN DAN (VIETNAMESE LUNAR NEW YEAR) THEME - PA 1C
+   Glazed Emerald Jade & Satin Champagne Gold (Ngọc Lục Bảo & Vàng Kim Satin)
+   Lustrous porcelain sheen, calm balanced backdrop in Light & Dark modes
    ========================================================================== */
 
 body.theme-tet {
-  --primary-color: #a4161a;
-  --primary-hover: #821114;
-  --primary-light: rgba(164, 22, 26, 0.09);
-  --secondary-color: #fef3c7;
+  --primary-color: #11745c;
+  --primary-hover: #0d5e4a;
+  --primary-light: rgba(17, 116, 92, 0.1);
+  --secondary-color: #e4f3ec;
 
-  --tet-crimson: #a4161a;
-  --tet-gold: #d97706;
-  --tet-gold-bright: #f59e0b;
-  --tet-silk-border: #e7d3ad;
+  --tet-crimson: #c9433a;
+  --tet-gold: #c99c42;
+  --tet-gold-bright: #e5c16c;
+  --tet-silk-border: rgba(201, 156, 66, 0.4);
 
-  --success: #15803d;
-  --success-bg: rgba(21, 128, 61, 0.11);
-  --warning: #d97706;
-  --warning-bg: rgba(217, 119, 6, 0.13);
+  --success: #11745c;
+  --success-bg: rgba(17, 116, 92, 0.12);
+  --warning: #b38022;
+  --warning-bg: rgba(201, 156, 66, 0.16);
 
-  --text-primary: #2b1810;
-  --text-secondary: #684b3a;
-  --text-muted: #987a66;
+  --text-primary: #0e2d26;
+  --text-secondary: #3e6259;
+  --text-muted: #5d7f76;
 
-  /* Warm traditional cream silk / Dong Ho paper backdrop */
-  --bg-app: #fbf6ec;
-  --bg-card: #fffdf8;
-  --border-color: #e7d4b3;
+  /* Glazed light celadon backdrop with soft emerald & satin-gold pools */
+  --bg-app: #e9f3ee;
+  --bg-card: #fbfefd;
+  --border-color: rgba(201, 156, 66, 0.34);
 
   --bg-color: var(--bg-app);
   --card-bg: var(--bg-card);
 
-  background-color: #fbf6ec;
+  background-color: #e9f3ee;
   background-image:
-    radial-gradient(circle at 12% 10%, rgba(245, 158, 11, 0.1) 0%, transparent 42%),
-    radial-gradient(circle at 88% 14%, rgba(244, 114, 182, 0.08) 0%, transparent 40%),
-    radial-gradient(circle at 50% 96%, rgba(164, 22, 26, 0.06) 0%, transparent 45%);
+    radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.15) 0%, transparent 44%),
+    radial-gradient(circle at 88% 14%, rgba(234, 179, 8, 0.16) 0%, transparent 45%),
+    linear-gradient(180deg, #edf6f1 0%, #e1efe8 100%);
 }
 
 body.theme-tet.dark {
-  --primary-color: #f59e0b;
-  --primary-hover: #d97706;
-  --primary-light: rgba(245, 158, 11, 0.15);
-  --secondary-color: #3a191b;
+  --primary-color: #45c7a7;
+  --primary-hover: #35ad8f;
+  --primary-light: rgba(69, 199, 167, 0.16);
+  --secondary-color: #16322f;
 
-  --tet-crimson: #dc2626;
-  --tet-gold: #fbbf24;
-  --tet-gold-bright: #fde047;
-  --tet-silk-border: #592b2e;
+  --tet-crimson: #e0645a;
+  --tet-gold: #e5c16c;
+  --tet-gold-bright: #f4d27a;
+  --tet-silk-border: rgba(229, 193, 108, 0.32);
 
-  --success: #22c55e;
-  --success-bg: rgba(34, 197, 94, 0.15);
-  --warning: #fbbf24;
-  --warning-bg: rgba(251, 191, 36, 0.15);
+  --success: #45c7a7;
+  --success-bg: rgba(69, 199, 167, 0.16);
+  --warning: #e5c16c;
+  --warning-bg: rgba(229, 193, 108, 0.16);
 
-  --text-primary: #fdf6e9;
-  --text-secondary: #dec6b4;
-  --text-muted: #ac8d7a;
+  --text-primary: #effaf5;
+  --text-secondary: #a8ccc0;
+  --text-muted: #7ea398;
 
-  /* Deep festive lacquerware crimson-brown night */
-  --bg-app: #190b0c;
-  --bg-card: #241113;
-  --border-color: #492326;
+  /* Deep obsidian-emerald lacquer night */
+  --bg-app: #081515;
+  --bg-card: #102423;
+  --border-color: rgba(229, 193, 108, 0.28);
 
   --bg-color: var(--bg-app);
   --card-bg: var(--bg-card);
 
-  background-color: #190b0c;
+  background-color: #081515;
   background-image:
-    radial-gradient(circle at 15% 12%, rgba(217, 119, 6, 0.12) 0%, transparent 42%),
-    radial-gradient(circle at 85% 16%, rgba(220, 38, 38, 0.12) 0%, transparent 42%),
-    radial-gradient(circle at 50% 96%, rgba(245, 158, 11, 0.08) 0%, transparent 45%);
+    radial-gradient(circle at 15% 12%, rgba(16, 185, 129, 0.18) 0%, transparent 44%),
+    radial-gradient(circle at 88% 16%, rgba(234, 179, 8, 0.14) 0%, transparent 45%),
+    linear-gradient(180deg, #0a1b1b 0%, #061010 100%);
 }
 
 body.theme-tet .app-shell {
-  background-color: transparent;
+  background-color: #e9f3ee;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(16, 185, 129, 0.15) 0%, transparent 44%),
+    radial-gradient(circle at 88% 14%, rgba(234, 179, 8, 0.16) 0%, transparent 45%),
+    linear-gradient(180deg, #edf6f1 0%, #e1efe8 100%);
+}
+
+body.theme-tet.dark .app-shell {
+  background-color: #081515;
+  background-image:
+    radial-gradient(circle at 15% 12%, rgba(16, 185, 129, 0.18) 0%, transparent 44%),
+    radial-gradient(circle at 88% 16%, rgba(234, 179, 8, 0.14) 0%, transparent 45%),
+    linear-gradient(180deg, #0a1b1b 0%, #061010 100%);
 }
 
 body.theme-tet .main-content {
@@ -96,7 +108,7 @@ body.theme-tet .main-content {
   z-index: 80;
   pointer-events: none;
   overflow: hidden;
-  opacity: 0.96;
+  opacity: 0.94;
 }
 
 .tet-garland-svg {
@@ -161,13 +173,13 @@ body.theme-tet .main-content {
   width: 122px;
   height: auto;
   display: block;
-  filter: drop-shadow(0 8px 14px rgba(104, 75, 58, 0.34));
+  filter: drop-shadow(0 8px 14px rgba(13, 71, 58, 0.28));
 }
 
 .tet-lion-spark {
   position: absolute;
   border-radius: 50%;
-  background: radial-gradient(circle, #fef08a 0%, #f59e0b 65%, transparent 100%);
+  background: radial-gradient(circle, #fef3c7 0%, #e5c16c 65%, transparent 100%);
   pointer-events: none;
   animation: tet-spark-pulse 0.68s ease-out infinite;
 }
@@ -281,7 +293,7 @@ body.theme-tet .main-content {
   bottom: 0;
   pointer-events: none;
   z-index: 43;
-  opacity: 0.97;
+  opacity: 0.95;
 }
 
 .tet-corner-scene.left {
@@ -296,7 +308,7 @@ body.theme-tet .main-content {
   width: 186px;
   height: auto;
   display: block;
-  filter: drop-shadow(0 8px 16px rgba(104, 75, 58, 0.24));
+  filter: drop-shadow(0 8px 18px rgba(13, 71, 58, 0.24));
 }
 
 .tet-bottom-horizon {
@@ -304,13 +316,22 @@ body.theme-tet .main-content {
   bottom: 0;
   left: 0;
   right: 0;
-  height: 44px;
+  height: 46px;
   pointer-events: none;
   z-index: 42;
   background: linear-gradient(
     to top,
-    rgba(245, 158, 11, 0.14) 0%,
-    rgba(254, 243, 199, 0.06) 50%,
+    rgba(201, 156, 66, 0.14) 0%,
+    rgba(16, 185, 129, 0.06) 50%,
+    transparent 100%
+  );
+}
+
+body.theme-tet.dark .tet-bottom-horizon {
+  background: linear-gradient(
+    to top,
+    rgba(229, 193, 108, 0.09) 0%,
+    rgba(16, 185, 129, 0.06) 45%,
     transparent 100%
   );
 }
@@ -323,32 +344,74 @@ body.theme-tet .main-content {
 
 @media (max-width: 767px) {
   .tet-corner-scene {
-    display: none;
+    bottom: 0;
+    opacity: 0.78;
+  }
+
+  body.theme-tet:has(.bottom-nav) .tet-corner-scene {
+    bottom: 66px;
+  }
+
+  .tet-corner-scene.left {
+    left: 2px;
+  }
+
+  .tet-corner-scene.right {
+    right: 2px;
+  }
+
+  .tet-corner-img {
+    width: 82px;
+    filter: drop-shadow(0 4px 10px rgba(13, 71, 58, 0.2));
+  }
+}
+
+@media (max-width: 390px) {
+  .tet-corner-scene {
+    opacity: 0.72;
+  }
+
+  body.theme-tet:has(.bottom-nav) .tet-corner-scene {
+    bottom: 68px;
+  }
+
+  .tet-corner-img {
+    width: 72px;
   }
 }
 
 /* ==========================================================================
-   HEADER
+   HEADER (Glazed Porcelain with Satin-Gold Hairline)
    ========================================================================== */
 body.theme-tet .app-header {
-  background: rgba(253, 248, 238, 0.92);
-  border-bottom: 1.5px solid rgba(217, 119, 6, 0.3);
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(201, 156, 66, 0.36);
   padding-top: 8px;
   height: calc(var(--header-height) + 6px);
-  box-shadow: 0 3px 14px -4px rgba(164, 22, 26, 0.1);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 6px 18px -6px rgba(15, 82, 66, 0.14);
 }
 
 body.theme-tet.dark .app-header {
-  background: rgba(25, 11, 12, 0.92);
-  border-bottom-color: rgba(245, 158, 11, 0.3);
-  box-shadow: 0 4px 16px -4px rgba(0, 0, 0, 0.45);
+  background: rgba(10, 25, 24, 0.9);
+  border-bottom: 1px solid rgba(229, 193, 108, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    0 8px 22px -6px rgba(0, 0, 0, 0.58);
 }
 
 body.theme-tet .header-title {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  color: var(--primary-color);
+  color: #0e4a3b;
+}
+
+body.theme-tet.dark .header-title {
+  color: #e6f7f0;
 }
 
 body.theme-tet .header-title::before {
@@ -358,24 +421,40 @@ body.theme-tet .header-title::before {
 }
 
 body.theme-tet .notification-badge {
-  background: #b91c1c;
+  background: linear-gradient(180deg, #d9554c 0%, #b8372f 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 2px 6px rgba(201, 67, 58, 0.42);
 }
 
 /* ==========================================================================
-   WELCOME BANNER, CARDS & FEATURE SECTIONS (Festive Crimson & Gold Silk)
+   WELCOME BANNER, CARDS & FEATURE SECTIONS (Glazed Emerald & Satin Gold)
    ========================================================================== */
 body.theme-tet .welcome-banner {
   position: relative;
   overflow: hidden;
   background:
-    url("data:image/svg+xml,%3Csvg width='56' height='56' viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23fde68a' stroke-opacity='0.14' stroke-width='1.1'%3E%3Ccircle cx='28' cy='28' r='18'/%3E%3Crect x='23' y='23' width='10' height='10'/%3E%3C/g%3E%3C/svg%3E"),
-    radial-gradient(circle at 86% 24%, rgba(253, 224, 71, 0.24) 0%, transparent 45%),
-    linear-gradient(135deg, #7f1d1d 0%, #a4161a 52%, #b45309 100%);
-  border: 1.5px solid rgba(251, 191, 36, 0.55);
+    linear-gradient(125deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.05) 34%, transparent 50%),
+    url("data:image/svg+xml,%3Csvg width='56' height='56' viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23f4d27a' stroke-opacity='0.14'%3E%3Ccircle cx='28' cy='28' r='18' stroke-width='1'/%3E%3Crect x='23' y='23' width='10' height='10' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 86% 24%, rgba(244, 210, 122, 0.24) 0%, transparent 44%),
+    linear-gradient(125deg, #0d473a 0%, #16755e 46%, #c4973c 100%);
+  border: 1px solid rgba(244, 210, 122, 0.62);
   box-shadow:
-    inset 0 1px 0 rgba(254, 243, 199, 0.35),
-    0 10px 24px -8px rgba(164, 22, 26, 0.35);
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 12px 26px -8px rgba(13, 71, 58, 0.42);
   padding-right: 170px;
+}
+
+body.theme-tet.dark .welcome-banner {
+  background:
+    linear-gradient(125deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.03) 34%, transparent 50%),
+    url("data:image/svg+xml,%3Csvg width='56' height='56' viewBox='0 0 56 56' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23f4d27a' stroke-opacity='0.11'%3E%3Ccircle cx='28' cy='28' r='18' stroke-width='1'/%3E%3Crect x='23' y='23' width='10' height='10' stroke-width='1'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(circle at 86% 24%, rgba(244, 210, 122, 0.18) 0%, transparent 44%),
+    linear-gradient(125deg, #093028 0%, #13614f 48%, #96722c 100%);
+  border-color: rgba(244, 210, 122, 0.48);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 14px 30px -8px rgba(0, 0, 0, 0.65);
 }
 
 body.theme-tet .welcome-banner::after {
@@ -386,13 +465,15 @@ body.theme-tet .welcome-banner::after {
   transform: translateY(-50%);
   font-size: 0.84rem;
   font-weight: 600;
-  color: #fef08a;
-  background: rgba(127, 29, 29, 0.48);
-  border: 1px solid rgba(253, 224, 71, 0.45);
+  color: #fef3c7;
+  background: rgba(10, 42, 35, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   padding: 5px 12px;
   border-radius: 999px;
   pointer-events: none;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 4px 10px rgba(0, 0, 0, 0.18);
 }
 
 @media (max-width: 580px) {
@@ -408,91 +489,165 @@ body.theme-tet .welcome-banner::after {
   }
 }
 
-/* Warm Silk Cards with Crimson-Gold Top Trim */
+/* Glossy glazed ceramic cards with specular top rim & satin-gold border */
 body.theme-tet .stat-card,
 body.theme-tet .feature-section {
-  border: 1px solid var(--border-color);
-  border-top: 3px solid transparent;
-  background-image:
-    linear-gradient(var(--bg-card), var(--bg-card)),
-    linear-gradient(90deg, #a4161a 0%, #f59e0b 50%, #a4161a 100%);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-  box-shadow: 0 6px 18px -6px rgba(164, 22, 26, 0.1);
+  background: linear-gradient(180deg, #ffffff 0%, #f6fbf8 100%);
+  border: 1px solid rgba(201, 156, 66, 0.38);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 12px 26px -10px rgba(15, 82, 66, 0.2);
+}
+
+body.theme-tet.dark .stat-card,
+body.theme-tet.dark .feature-section {
+  background: linear-gradient(180deg, rgba(18, 40, 39, 0.96) 0%, rgba(11, 26, 26, 0.98) 100%);
+  border: 1px solid rgba(229, 193, 108, 0.3);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.13),
+    0 14px 30px -10px rgba(0, 0, 0, 0.66);
 }
 
 body.theme-tet .feature-section-header {
-  border-bottom: 1px solid rgba(217, 119, 6, 0.24);
+  border-bottom: 1px solid rgba(201, 156, 66, 0.24);
 }
 
 body.theme-tet .feature-card:hover .feature-icon-wrapper {
-  border-color: rgba(217, 119, 6, 0.45);
-  box-shadow: 0 0 14px rgba(245, 158, 11, 0.18);
+  border-color: rgba(201, 156, 66, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.6),
+    0 0 14px rgba(201, 156, 66, 0.22);
 }
 
 body.theme-tet .card,
 body.theme-tet .settings-item {
   border-color: var(--border-color);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 8px 20px -10px rgba(15, 82, 66, 0.14);
+}
+
+body.theme-tet.dark .card,
+body.theme-tet.dark .settings-item {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 10px 24px -10px rgba(0, 0, 0, 0.58);
 }
 
 body.theme-tet .avatar-circle {
-  background: var(--secondary-color);
+  background: linear-gradient(180deg, #e7f5ee 0%, #d6ebe1 100%);
   box-shadow:
-    0 0 0 2.5px rgba(217, 119, 6, 0.55),
-    0 0 0 5px rgba(164, 22, 26, 0.28);
+    inset 0 1px 0 #ffffff,
+    0 0 0 2.5px rgba(201, 156, 66, 0.6),
+    0 0 0 5px rgba(17, 116, 92, 0.26);
+}
+
+body.theme-tet.dark .avatar-circle {
+  background: linear-gradient(180deg, #183633 0%, #112725 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 0 0 2.5px rgba(229, 193, 108, 0.52),
+    0 0 0 5px rgba(69, 199, 167, 0.24);
 }
 
 /* ==========================================================================
-   FLOATING BOTTOM NAVIGATION DOCK
+   FLOATING BOTTOM NAVIGATION DOCK (Glazed Emerald & Satin-Gold Pill)
    ========================================================================== */
 body.theme-tet .bottom-nav {
-  background: rgba(255, 250, 240, 0.92);
-  border: 1px solid rgba(217, 119, 6, 0.38);
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(201, 156, 66, 0.4);
   box-shadow:
-    0 12px 30px -6px rgba(164, 22, 26, 0.16),
-    0 2px 8px rgba(217, 119, 6, 0.12),
-    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    inset 0 1px 0 #ffffff,
+    0 12px 28px -6px rgba(15, 82, 66, 0.2);
 }
 
 body.theme-tet.dark .bottom-nav {
-  background: rgba(36, 16, 18, 0.94);
-  border-color: rgba(245, 158, 11, 0.35);
+  background: rgba(10, 25, 24, 0.9);
+  border: 1px solid rgba(229, 193, 108, 0.32);
   box-shadow:
-    0 14px 36px -6px rgba(0, 0, 0, 0.6),
-    inset 0 1px 0 rgba(254, 243, 199, 0.1);
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 14px 34px -6px rgba(0, 0, 0, 0.68);
 }
 
 body.theme-tet .nav-item.active {
-  background: linear-gradient(135deg, #a4161a 0%, #d97706 100%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.03) 50%, transparent 52%),
+    linear-gradient(135deg, #11745c 0%, #c99c42 100%);
   color: #ffffff;
-  box-shadow: 0 6px 14px -3px rgba(164, 22, 26, 0.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 7px 16px -3px rgba(17, 116, 92, 0.45);
+}
+
+body.theme-tet.dark .nav-item.active {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.02) 50%, transparent 52%),
+    linear-gradient(135deg, #1b9174 0%, #c9a148 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.3),
+    0 7px 18px -3px rgba(27, 145, 116, 0.48);
 }
 
 body.theme-tet .nav-item:not(.active):hover {
-  background: rgba(164, 22, 26, 0.08);
-  color: var(--primary-color);
+  background: rgba(17, 116, 92, 0.09);
+  color: #11745c;
+}
+
+body.theme-tet.dark .nav-item:not(.active):hover {
+  background: rgba(69, 199, 167, 0.14);
+  color: #7ee2ca;
 }
 
 /* ==========================================================================
-   BUTTONS
+   BUTTONS (Jewel Emerald Gloss)
    ========================================================================== */
 body.theme-tet .btn-primary {
-  background: linear-gradient(135deg, #a4161a 0%, #c2410c 100%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 48%, transparent 52%),
+    linear-gradient(145deg, #189174 0%, #0e634e 100%);
   color: #ffffff;
-  box-shadow: 0 4px 12px rgba(164, 22, 26, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 7px 16px -4px rgba(17, 116, 92, 0.46);
 }
 
 body.theme-tet .btn-primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #821114 0%, #9a3412 100%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.05) 48%, transparent 52%),
+    linear-gradient(145deg, #137f65 0%, #0a5240 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.42),
+    0 9px 20px -4px rgba(17, 116, 92, 0.52);
+}
+
+body.theme-tet.dark .btn-primary {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0.03) 48%, transparent 52%),
+    linear-gradient(145deg, #1ea181 0%, #126b56 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.34),
+    0 7px 18px -4px rgba(30, 161, 129, 0.48);
 }
 
 body.theme-tet .btn-secondary {
-  background-color: var(--secondary-color);
-  color: var(--primary-color);
+  background: linear-gradient(180deg, #e7f5ee 0%, #d6ebe1 100%);
+  color: #0e5a47;
+  border: 1px solid rgba(201, 156, 66, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+body.theme-tet.dark .btn-secondary {
+  background: linear-gradient(180deg, #183633 0%, #112725 100%);
+  color: #7ee2ca;
+  border: 1px solid rgba(229, 193, 108, 0.28);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 /* ==========================================================================
-   LOGIN PAGE (Hoa Mai - Hoa Dao Ring & Crimson-Gold Card)
+   LOGIN PAGE (Emerald & Satin-Gold Halo, Glazed Card)
    ========================================================================== */
 body.theme-tet .login-container {
   background: transparent;
@@ -504,11 +659,11 @@ body.theme-tet .login-logo-container {
 }
 
 body.theme-tet .login-title {
-  color: #821114;
+  color: #0d473a;
 }
 
 body.theme-tet.dark .login-title {
-  color: #fde68a;
+  color: #effaf5;
 }
 
 body.theme-tet .login-subtitle {
@@ -517,51 +672,76 @@ body.theme-tet .login-subtitle {
 
 body.theme-tet .login-logo-img {
   box-shadow:
-    0 0 0 5px rgba(217, 119, 6, 0.8),
-    0 0 0 9px rgba(164, 22, 26, 0.72),
-    0 0 24px rgba(245, 158, 11, 0.35);
+    0 0 0 5px rgba(17, 116, 92, 0.82),
+    0 0 0 9px rgba(201, 156, 66, 0.65),
+    0 0 26px rgba(201, 156, 66, 0.28);
 }
 
-body.theme-tet .login-card,
-body.theme-tet.dark .login-card {
+body.theme-tet .login-card {
   position: relative;
-  border: 2.5px solid transparent;
-  background-color: transparent;
-  background-image:
-    linear-gradient(var(--bg-card), var(--bg-card)),
-    linear-gradient(120deg, #a4161a, #f59e0b, #dc2626, #f59e0b, #a4161a);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-  background-size: 100% 100%, 240% 240%;
-  box-shadow: 0 12px 32px -6px rgba(164, 22, 26, 0.18);
+  border: 1.5px solid rgba(201, 156, 66, 0.44);
+  background: linear-gradient(180deg, #ffffff 0%, #f6fbf8 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 16px 38px -8px rgba(13, 71, 58, 0.22);
+}
+
+body.theme-tet.dark .login-card {
+  border: 1.5px solid rgba(229, 193, 108, 0.34);
+  background: linear-gradient(180deg, rgba(18, 40, 39, 0.96) 0%, rgba(11, 26, 26, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 18px 42px -8px rgba(0, 0, 0, 0.7);
+}
+
+body.theme-tet .input-label-upper {
+  color: var(--text-secondary);
+}
+
+body.theme-tet .remember-me-label {
+  color: var(--text-secondary);
 }
 
 body.theme-tet .login-form .input-field {
   color: var(--text-primary);
-  background-image:
-    linear-gradient(var(--bg-card), var(--bg-card)),
-    linear-gradient(120deg, #d97706, #a4161a, #f59e0b, #d97706);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-  background-size: 100% 100%, 240% 240%;
+  background: #f8fcfa;
+  border: 1px solid rgba(17, 116, 92, 0.22);
+  box-shadow: inset 0 1px 2px rgba(13, 71, 58, 0.06);
+}
+
+body.theme-tet.dark .login-form .input-field {
+  color: var(--text-primary);
+  background: #0c1d1c;
+  border: 1px solid rgba(229, 193, 108, 0.24);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+body.theme-tet .login-form .input-field:focus {
+  border-color: var(--primary-color);
+  box-shadow: 0 0 0 3px var(--primary-light);
 }
 
 body.theme-tet .login-submit-btn {
-  background-image:
-    linear-gradient(135deg, #a4161a 0%, #d97706 100%),
-    linear-gradient(120deg, #fbbf24, #b91c1c, #f59e0b, #fbbf24);
-  background-origin: border-box;
-  background-clip: padding-box, border-box;
-  background-size: 100% 100%, 240% 240%;
-  box-shadow: 0 6px 18px rgba(164, 22, 26, 0.32);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.03) 50%, transparent 52%),
+    linear-gradient(135deg, #11745c 0%, #c4973c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.38),
+    0 8px 20px -4px rgba(17, 116, 92, 0.44);
+}
+
+body.theme-tet .login-submit-btn:hover:not(:disabled) {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.44),
+    0 10px 24px -4px rgba(201, 156, 66, 0.36);
 }
 
 body.theme-tet .remember-checkbox {
-  accent-color: #a4161a;
+  accent-color: #11745c;
 }
 
 /* ==========================================================================
-   FALLING REALISTIC BAO LÌ XÌ ENVELOPES
+   FALLING REALISTIC BAO LÌ XÌ ENVELOPES (Softened opacity/shadow)
    ========================================================================== */
 .tet-lixi-layer {
   position: fixed;
@@ -577,7 +757,7 @@ body.theme-tet .remember-checkbox {
   height: auto;
   display: block;
   user-select: none;
-  filter: drop-shadow(0 4px 8px rgba(104, 75, 58, 0.28));
+  filter: drop-shadow(0 3px 7px rgba(13, 71, 58, 0.22));
   will-change: transform, opacity;
   animation-name: tet-lixi-fall;
   animation-timing-function: linear;
@@ -590,14 +770,14 @@ body.theme-tet .remember-checkbox {
     opacity: 0;
   }
   10% {
-    opacity: var(--lixi-opacity, 0.9);
+    opacity: calc(var(--lixi-opacity, 0.85) * 0.86);
   }
   50% {
     transform: translate3d(var(--lixi-drift, 18px), 52vh, 0) rotate(var(--lixi-rot-end, 16deg));
-    opacity: var(--lixi-opacity, 0.9);
+    opacity: calc(var(--lixi-opacity, 0.85) * 0.86);
   }
   88% {
-    opacity: var(--lixi-opacity, 0.72);
+    opacity: calc(var(--lixi-opacity, 0.85) * 0.66);
   }
   100% {
     transform: translate3d(calc(var(--lixi-drift, 18px) * -0.4), 108vh, 0) rotate(var(--lixi-rot-start, -14deg));

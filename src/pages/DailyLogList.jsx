@@ -1,6 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Header } from '../components/layout/Header';
 import { getDailyLogs, deleteDailyLog, fetchSystemSettings, fetchUsers } from '../lib/firebase';
+import { computeCurrentWeekNumber, computeTimeRangeBounds, createEmptyRangeCache, isRangeCached, mergeDocsIntoCache } from '../lib/timeRange';
 import { useAuth } from '../contexts/AuthContext';
 import { format, parseISO, parse } from 'date-fns';
 import { Button } from '../components/ui/Button';
@@ -49,6 +50,8 @@ export function DailyLogList() {
   const [settings, setSettings] = useState(null);
   const [usersMap, setUsersMap] = useState({});
   const [loading, setLoading] = useState(true);
+  const [loadingRange, setLoadingRange] = useState(false);
+  const rangeCacheRef = useRef(createEmptyRangeCache());
   
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
@@ -65,14 +68,28 @@ export function DailyLogList() {
   const isAdmin = user?.role?.includes('admin') || user?.role?.includes('vip-admin');
   const isGiamthi = user?.role?.includes('giamthi');
 
+  const loadRangeLogs = useCallback(async (range, force = false) => {
+    if (!range) return;
+    if (!force && isRangeCached(rangeCacheRef.current, range)) {
+      return;
+    }
+    setLoadingRange(true);
+    try {
+      const docs = await getDailyLogs(range.startDate, range.endDate, range.isAll);
+      const merged = mergeDocsIntoCache(rangeCacheRef.current, docs, range);
+      setAllLogs(merged);
+    } finally {
+      setLoadingRange(false);
+    }
+  }, []);
+
   const fetchData = async () => {
     setLoading(true);
-    const [fetchedLogs, sData, usersData] = await Promise.all([
-      getDailyLogs(),
+    const [sData, usersData] = await Promise.all([
       fetchSystemSettings(),
       fetchUsers()
     ]);
-    
+
     const uMap = {};
     if (usersData) {
       usersData.forEach(u => {
@@ -80,27 +97,22 @@ export function DailyLogList() {
       });
     }
     setUsersMap(uMap);
-    
-    setAllLogs(fetchedLogs);
     setSettings(sData);
 
+    const currentWeekStr = sData ? computeCurrentWeekNumber(sData).toString() : '1';
     if (sData) {
-      const today = new Date();
-      const s1Start = parse(sData.semester1StartDate || '2026-09-07', 'yyyy-MM-dd', new Date());
-      const s2Start = parse(sData.semester2StartDate || '2027-01-18', 'yyyy-MM-dd', new Date());
-      const s1Weeks = parseInt(sData.semester1Weeks || 18, 10);
-      let currentWeek = 1;
-      if (today >= s2Start) {
-        const diffTime = today.getTime() - s2Start.getTime();
-        currentWeek = Math.floor(diffTime / (7 * 24 * 60 * 60 * 1000)) + 1 + s1Weeks;
-      } else if (today >= s1Start) {
-        const diffTime = today.getTime() - s1Start.getTime();
-        currentWeek = Math.floor(diffTime / (7 * 24 * 60 * 60 * 1000)) + 1;
-      } else {
-        currentWeek = 1;
-      }
-      setTimeValueWeek(currentWeek.toString());
+      setTimeValueWeek(currentWeekStr);
     }
+
+    const initialRange = computeTimeRangeBounds({
+      timeFilterType: 'week',
+      timeValueDay,
+      timeValueWeek: currentWeekStr,
+      timeValueMonth,
+      timeValueSemester: '1',
+      settings: sData
+    });
+    await loadRangeLogs(initialRange, true);
 
     setLoading(false);
   };
@@ -108,6 +120,21 @@ export function DailyLogList() {
   useEffect(() => {
     fetchData();
   }, []);
+
+  useEffect(() => {
+    if (!settings || loading) return;
+    const range = computeTimeRangeBounds({
+      timeFilterType,
+      timeValueDay,
+      timeValueWeek,
+      timeValueMonth,
+      timeValueSemester: '1',
+      settings
+    });
+    if (range) {
+      loadRangeLogs(range);
+    }
+  }, [settings, loading, timeFilterType, timeValueDay, timeValueWeek, timeValueMonth, loadRangeLogs]);
 
   const logs = React.useMemo(() => {
     if (!settings) return [];
@@ -155,7 +182,8 @@ export function DailyLogList() {
   const handleDelete = async (id) => {
     if (!window.confirm('Bạn có chắc chắn muốn xóa ghi nhận này?')) return;
     await deleteDailyLog(id);
-    fetchData();
+    rangeCacheRef.current.byId.delete(id);
+    setAllLogs(prev => prev.filter(item => item.id !== id));
   };
 
   const weekOptions = React.useMemo(() => {
@@ -434,7 +462,7 @@ export function DailyLogList() {
         </div>
 
         <div className="search-results-grid">
-          {loading ? (
+          {loading || loadingRange ? (
             <p className="text-center text-muted mt-4 w-full">Đang tải...</p>
           ) : logs.length === 0 ? (
             <p className="text-center text-muted mt-4 w-full py-4">Không có dữ liệu ghi nhận</p>

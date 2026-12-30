@@ -1784,6 +1784,61 @@ export const getRecentViolations = async (days = 30) => {
   }
 };
 
+export const fetchViolationsByTimeRange = async (startDate, endDate) => {
+  const sortDesc = (list) =>
+    list.sort((a, b) => {
+      const dateCmp = String(b.ngayvipham || '').localeCompare(String(a.ngayvipham || ''));
+      if (dateCmp !== 0) return dateCmp;
+      const aTime = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0);
+      const bTime = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);
+      return bTime - aTime;
+    });
+
+  if (!startDate || !endDate) {
+    try {
+      const q = query(collection(db, COLLECTIONS.VIOLATIONS), orderBy('createdAt', 'desc'));
+      const snap = await getDocs(q);
+      return sortDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    } catch (e) {
+      console.warn("Fallback fetching all violations:", e);
+      try {
+        const snap = await getDocs(collection(db, COLLECTIONS.VIOLATIONS));
+        return sortDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+      } catch (err2) {
+        console.error("Error fetching all violations:", err2);
+        return [];
+      }
+    }
+  }
+
+  try {
+    const q = query(
+      collection(db, COLLECTIONS.VIOLATIONS),
+      where('ngayvipham', '>=', startDate),
+      where('ngayvipham', '<=', endDate),
+      orderBy('ngayvipham', 'desc')
+    );
+    const snap = await getDocs(q);
+    return sortDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  } catch (e) {
+    console.warn("Fallback fetching violations by range:", e);
+    try {
+      const snap = await getDocs(collection(db, COLLECTIONS.VIOLATIONS));
+      const filtered = [];
+      snap.forEach((d) => {
+        const data = d.data();
+        if (data.ngayvipham && data.ngayvipham >= startDate && data.ngayvipham <= endDate) {
+          filtered.push({ id: d.id, ...data });
+        }
+      });
+      return sortDesc(filtered);
+    } catch (err2) {
+      console.error("Error in fallback fetchViolationsByTimeRange:", err2);
+      return [];
+    }
+  }
+};
+
 export const searchViolations = async (searchTerm) => {
   try {
     const q = query(collection(db, COLLECTIONS.VIOLATIONS), orderBy('createdAt', 'desc'));
@@ -2191,6 +2246,31 @@ export const getAttendanceHistory = async (days = 30) => {
   }
 };
 
+export const fetchAttendanceByTimeRange = async (startDate, endDate) => {
+  const sortDesc = (list) =>
+    list.sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+
+  if (startDate && endDate) {
+    const data = await fetchAttendanceByDateRange(startDate, endDate);
+    return sortDesc(data);
+  }
+
+  try {
+    const q = query(collection(db, COLLECTIONS.ATTENDANCE), orderBy('date', 'desc'));
+    const snap = await getDocs(q);
+    return sortDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  } catch (e) {
+    console.warn("Fallback fetching all attendance:", e);
+    try {
+      const snap = await getDocs(collection(db, COLLECTIONS.ATTENDANCE));
+      return sortDesc(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+    } catch (err2) {
+      console.error("Error fetching all attendance:", err2);
+      return [];
+    }
+  }
+};
+
 export const fetchAttendanceByDateRange = async (startDate, endDate) => {
   try {
     const q = query(
@@ -2417,6 +2497,24 @@ export const deleteWeeklyEmulation = async (week) => {
   } catch (error) {
     console.error("Error deleting weekly emulation:", error);
     return { success: false, error: error.message || error.toString() };
+  }
+};
+
+export const fetchAllWeeklyEmulations = async () => {
+  try {
+    const snap = await getDocs(collection(db, COLLECTIONS.WEEKLY_EMULATION));
+    const list = [];
+    snap.forEach((d) => {
+      const data = d.data() || {};
+      const weekNum = parseInt(String(data.week || d.id.replace(/^week_/, '')), 10);
+      if (!isNaN(weekNum)) {
+        list.push({ id: d.id, weekNum, ...data });
+      }
+    });
+    return list.sort((a, b) => a.weekNum - b.weekNum);
+  } catch (error) {
+    console.error("Error fetching all weekly emulations:", error);
+    return [];
   }
 };
 
@@ -3300,40 +3398,58 @@ export const addDailyLog = async (logData) => {
   }
 };
 
-export const getDailyLogs = async (startDate, endDate) => {
+export const getDailyLogs = async (startDate, endDate, fetchAll = false) => {
+  const sortDesc = (list) =>
+    list.sort((a, b) => {
+      const dateCmp = String(b.ngay || '').localeCompare(String(a.ngay || ''));
+      if (dateCmp !== 0) return dateCmp;
+      const aTime = a.createdAt?.toMillis ? a.createdAt.toMillis() : (a.createdAt?.seconds ? a.createdAt.seconds * 1000 : 0);
+      const bTime = b.createdAt?.toMillis ? b.createdAt.toMillis() : (b.createdAt?.seconds ? b.createdAt.seconds * 1000 : 0);
+      return bTime - aTime;
+    });
+
   try {
     const dailyLogsRef = collection(db, COLLECTIONS.DAILY_LOGS);
-    let q = dailyLogsRef;
-    
-    if (startDate && endDate) {
-      q = query(dailyLogsRef, where('ngay', '>=', startDate), where('ngay', '<=', endDate), orderBy('ngay', 'desc'), orderBy('createdAt', 'desc'));
+    let q;
+
+    if (fetchAll || startDate === 'all') {
+      q = query(dailyLogsRef, orderBy('ngay', 'desc'), orderBy('createdAt', 'desc'));
+    } else if (startDate && endDate) {
+      q = query(
+        dailyLogsRef,
+        where('ngay', '>=', startDate),
+        where('ngay', '<=', endDate),
+        orderBy('ngay', 'desc'),
+        orderBy('createdAt', 'desc')
+      );
     } else {
-      // Mặc định tải 30 ngày
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       const defaultStartDate = thirtyDaysAgo.toISOString().split('T')[0];
       q = query(dailyLogsRef, where('ngay', '>=', defaultStartDate), orderBy('ngay', 'desc'), orderBy('createdAt', 'desc'));
     }
-    
+
     const querySnapshot = await getDocs(q);
-    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    return sortDesc(querySnapshot.docs.map((d) => ({ id: d.id, ...d.data() })));
   } catch (error) {
-    console.error("Error fetching daily logs: ", error);
-    
-    if (error.message.includes('index')) {
-       // Fallback nếu thiếu index
-       try {
-         const thirtyDaysAgo = new Date();
-         thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-         const fbq = query(collection(db, COLLECTIONS.DAILY_LOGS), where('createdAt', '>=', Timestamp.fromDate(thirtyDaysAgo)), orderBy('createdAt', 'desc'));
-         const snapshot = await getDocs(fbq);
-         return snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-       } catch (err) {
-         console.error("Fallback error: ", err);
-         return [];
-       }
+    console.warn("Fallback fetching daily logs:", error);
+    try {
+      const snap = await getDocs(collection(db, COLLECTIONS.DAILY_LOGS));
+      const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      if (!fetchAll && startDate && endDate && startDate !== 'all') {
+        return sortDesc(all.filter((d) => d.ngay && d.ngay >= startDate && d.ngay <= endDate));
+      }
+      if (!fetchAll && (!startDate || !endDate) && startDate !== 'all') {
+        const thirtyDaysAgo = new Date();
+        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        const defaultStartDate = thirtyDaysAgo.toISOString().split('T')[0];
+        return sortDesc(all.filter((d) => d.ngay && d.ngay >= defaultStartDate));
+      }
+      return sortDesc(all);
+    } catch (err) {
+      console.error("Fallback error: ", err);
+      return [];
     }
-    return [];
   }
 };
 
